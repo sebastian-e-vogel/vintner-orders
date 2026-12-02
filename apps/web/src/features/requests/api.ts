@@ -2,7 +2,7 @@ import 'server-only';
 
 import {
   savedRequestCountSchema,
-  savedRequestListSchema,
+  savedRequestPageSchema,
   type SavedRequestListItem,
 } from '@vintner/contracts';
 import { apiFetch } from '@/lib/api';
@@ -35,7 +35,11 @@ function toSavedRequest(item: SavedRequestListItem): SavedRequest {
 }
 
 export async function getSavedRequests(): Promise<SavedRequest[]> {
-  const items = await apiFetch('/order-requests', savedRequestListSchema);
+  // First page only until the paging UI lands.
+  const { items } = await apiFetch(
+    '/order-requests?limit=100',
+    savedRequestPageSchema,
+  );
   return items.map(toSavedRequest);
 }
 

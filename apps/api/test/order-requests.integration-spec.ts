@@ -117,7 +117,10 @@ describe('order requests service', () => {
   });
 
   it('lists and counts saved requests, newest first, each with its lines', async () => {
-    expect(await service.list()).toEqual([]);
+    expect(await service.list({ limit: 50 })).toEqual({
+      items: [],
+      nextCursor: null,
+    });
     expect(await service.count()).toEqual({ count: 0 });
 
     const lines = [
@@ -128,7 +131,7 @@ describe('order requests service', () => {
     for (let i = 0; i < 5; i++)
       saved.push(await service.save(randomUUID(), parse(lines)));
 
-    const list = await service.list();
+    const { items: list } = await service.list({ limit: 50 });
     expect(list.map((r) => r.id)).toEqual(saved.map((r) => r.id).reverse());
     expect(list.every((r) => r.lines.length === 2)).toBe(true);
     expect(await service.count()).toEqual({ count: 5 });

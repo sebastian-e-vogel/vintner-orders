@@ -23,7 +23,18 @@ export const savedRequestListItemSchema = z.object({
 });
 export type SavedRequestListItem = z.infer<typeof savedRequestListItemSchema>;
 
-export const savedRequestListSchema = z.array(savedRequestListItemSchema);
+// The cursor is the id of the last request on the page.
+export const savedRequestsQuerySchema = z.object({
+  cursor: z.uuid().optional(),
+  limit: z.coerce.number().int().min(1).max(100).default(50),
+});
+export type SavedRequestsQuery = z.infer<typeof savedRequestsQuerySchema>;
+
+export const savedRequestPageSchema = z.object({
+  items: z.array(savedRequestListItemSchema),
+  nextCursor: z.uuid().nullable(),
+});
+export type SavedRequestPage = z.infer<typeof savedRequestPageSchema>;
 
 export const savedRequestCountSchema = z.object({
   count: z.number().int().nonnegative(),
