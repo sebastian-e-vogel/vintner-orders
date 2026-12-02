@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { saveRequest, setPolicy, wineIds } from './api';
+import { ensureSavedRequests, saveRequest, setPolicy, wineIds } from './api';
 
 test.describe.configure({ mode: 'serial' });
 
@@ -51,4 +51,55 @@ test.describe('with two more saved requests', () => {
     );
     await page.getByRole('button', { name: 'Cancel' }).click();
   });
+});
+
+test.describe('paging', () => {
+  test.beforeAll(async ({ request }) => {
+    await ensureSavedRequests(request, 25);
+  });
+
+  test('Next 20 leads to older requests and survives a refresh', async ({
+    page,
+  }) => {
+    await page.goto('/requests');
+    const cards = page.getByRole('article');
+    await expect(cards).toHaveCount(20);
+    await expect(page.getByRole('link', { name: 'Back to first' })).toHaveCount(
+      0,
+    );
+    const newest = await cards.first().textContent();
+
+    await page.getByRole('link', { name: 'Next 20' }).click();
+    await expect(page).toHaveURL(/\/requests\?cursor=[0-9a-f-]{36}$/);
+    await expect(cards.first()).toBeVisible();
+    const older = await cards.first().textContent();
+    expect(older).not.toBe(newest);
+
+    await page.reload();
+    await expect.poll(() => cards.first().textContent()).toBe(older);
+
+    await page.getByRole('link', { name: 'Back to first' }).click();
+    await expect(page).toHaveURL(/\/requests$/);
+    // Other specs may save requests meanwhile, so check the page, not the card.
+    await expect(cards).toHaveCount(20);
+    await expect(page.getByRole('link', { name: 'Next 20' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Back to first' })).toHaveCount(
+      0,
+    );
+  });
+
+  for (const cursor of ['not-a-uuid', 'c1000000-0000-4000-8000-0000000000ff']) {
+    test(`a bad cursor (${cursor}) shows a recoverable message`, async ({
+      page,
+    }) => {
+      await page.goto(`/requests?cursor=${cursor}`);
+      await expect(
+        page
+          .getByRole('alert')
+          .filter({ hasText: 'This page is not available' }),
+      ).toBeVisible();
+      await page.getByRole('link', { name: 'Back to first' }).click();
+      await expect(page.getByRole('article').first()).toBeVisible();
+    });
+  }
 });

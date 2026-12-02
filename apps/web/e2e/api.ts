@@ -36,3 +36,16 @@ export async function saveRequest(
   });
   if (!response.ok()) throw new Error('Could not save the request');
 }
+
+// Tops the saved requests up so a second page exists; creates only what is missing.
+export async function ensureSavedRequests(
+  request: APIRequestContext,
+  atLeast: number,
+) {
+  const response = await request.get(`${API_URL}/order-requests/count`);
+  const { count } = (await response.json()) as { count: number };
+  for (let i = count; i < atLeast; i++) {
+    // A different quantity each time, so the cards can be told apart.
+    await saveRequest(request, wineIds.inStock, i + 1);
+  }
+}

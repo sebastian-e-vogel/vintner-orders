@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { apiFetch, apiRequest } from './api';
+import { ApiError, apiFetch, apiRequest } from './api';
 
 const fetchMock = vi.fn();
 const schema = {
@@ -91,5 +91,16 @@ describe('apiRequest', () => {
     vi.stubEnv('API_URL', '');
     await expect(apiRequest('/thing')).rejects.toThrow('API_URL is not set');
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
+
+describe('ApiError', () => {
+  it('carries the status of a failed response', async () => {
+    respond({}, 400);
+    await expect(apiFetch('/x', schema)).rejects.toMatchObject({
+      status: 400,
+      message: 'API request failed: 400 /x',
+    });
+    await expect(apiFetch('/x', schema)).rejects.toBeInstanceOf(ApiError);
   });
 });

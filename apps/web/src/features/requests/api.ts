@@ -5,8 +5,9 @@ import {
   savedRequestPageSchema,
   type SavedRequestListItem,
 } from '@vintner/contracts';
-import { apiFetch } from '@/lib/api';
+import { ApiError, apiFetch } from '@/lib/api';
 import { formatBottleSize } from '@/lib/formatBottleSize';
+import { PAGE_SIZE } from './pageSize';
 import type { SavedRequest } from './savedRequest';
 
 function toSavedRequest(item: SavedRequestListItem): SavedRequest {
@@ -34,13 +35,28 @@ function toSavedRequest(item: SavedRequestListItem): SavedRequest {
   };
 }
 
-export async function getSavedRequests(): Promise<SavedRequest[]> {
-  // First page only until the paging UI lands.
-  const { items } = await apiFetch(
-    '/order-requests?limit=100',
-    savedRequestPageSchema,
-  );
-  return items.map(toSavedRequest);
+export type SavedRequestsResult =
+  | { status: 'ok'; requests: SavedRequest[]; nextCursor: string | null }
+  | { status: 'invalid-cursor' };
+
+export async function getSavedRequests(
+  cursor?: string,
+): Promise<SavedRequestsResult> {
+  const query = new URLSearchParams({ limit: String(PAGE_SIZE) });
+  if (cursor) query.set('cursor', cursor);
+  try {
+    const { items, nextCursor } = await apiFetch(
+      `/order-requests?${query}`,
+      savedRequestPageSchema,
+    );
+    return { status: 'ok', requests: items.map(toSavedRequest), nextCursor };
+  } catch (error) {
+    // The only input the page sends is the cursor, so a 400 means a bad cursor.
+    if (error instanceof ApiError && error.status === 400) {
+      return { status: 'invalid-cursor' };
+    }
+    throw error;
+  }
 }
 
 export async function getSavedRequestCount(): Promise<number> {

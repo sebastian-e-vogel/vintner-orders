@@ -1,12 +1,21 @@
 import { EmptyRequests } from './EmptyRequests';
 import { pluralize, type SavedRequest } from './savedRequest';
+import { RequestsPager } from './RequestsPager';
 import { SavedRequestCard } from './SavedRequestCard';
 
 type SavedRequestListProps = {
   requests: SavedRequest[];
+  total: number;
+  nextCursor: string | null;
+  hasCursor: boolean;
 };
 
-export function SavedRequestList({ requests }: SavedRequestListProps) {
+export function SavedRequestList({
+  requests,
+  total,
+  nextCursor,
+  hasCursor,
+}: SavedRequestListProps) {
   return (
     <>
       <p className="mt-2 text-muted">
@@ -14,7 +23,7 @@ export function SavedRequestList({ requests }: SavedRequestListProps) {
         reserved and nothing is confirmed.
       </p>
       <p role="status" className="mt-4 text-sm font-medium">
-        {pluralize(requests.length, 'request', 'requests')}
+        {pluralize(total, 'request', 'requests')}
       </p>
       <div className="mt-4 flex flex-col gap-6">
         {requests.length === 0 ? (
@@ -25,6 +34,7 @@ export function SavedRequestList({ requests }: SavedRequestListProps) {
           ))
         )}
       </div>
+      <RequestsPager nextCursor={nextCursor} hasCursor={hasCursor} />
     </>
   );
 }
