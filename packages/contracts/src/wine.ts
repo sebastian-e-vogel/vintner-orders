@@ -14,3 +14,6 @@ export const wineSchema = z.object({
 export type Wine = z.infer<typeof wineSchema>;
 
 export const wineListSchema = z.array(wineSchema);
+
+export const producerListSchema = z.array(z.string());
+export type ProducerList = z.infer<typeof producerListSchema>;

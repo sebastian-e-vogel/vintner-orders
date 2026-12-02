@@ -1,7 +1,11 @@
 import { Test } from '@nestjs/testing';
 import { INestApplication } from '@nestjs/common';
 import { getDataSourceToken } from '@nestjs/typeorm';
-import { customerListSchema, wineListSchema } from '@vintner/contracts';
+import {
+  customerListSchema,
+  producerListSchema,
+  wineListSchema,
+} from '@vintner/contracts';
 import request from 'supertest';
 import { App } from 'supertest/types.js';
 import { DataSource } from 'typeorm';
@@ -88,6 +92,34 @@ describe('Wine and customer lists (e2e)', () => {
         },
       ]);
       expect(wineListSchema.safeParse(res.body).success).toBe(true);
+    });
+  });
+
+  describe('GET /wines/producers', () => {
+    it('returns an empty list when there are no wines', async () => {
+      await request(app.getHttpServer())
+        .get('/wines/producers')
+        .expect(200)
+        .expect([]);
+    });
+
+    it('returns each producer once, sorted, including non-vintage only producers', async () => {
+      await dataSource
+        .getRepository(Wine)
+        .save([
+          wine({ sku: 'a', producer: 'Rinaldi' }),
+          wine({ sku: 'b', producer: 'Conterno' }),
+          wine({ sku: 'c', producer: 'Rinaldi', vintage: 2020 }),
+          wine({ sku: 'd', producer: 'Bollinger', vintage: null }),
+          wine({ sku: 'e', producer: 'Bollinger', vintage: null }),
+        ]);
+
+      const res = await request(app.getHttpServer())
+        .get('/wines/producers')
+        .expect(200);
+
+      expect(res.body).toEqual(['Bollinger', 'Conterno', 'Rinaldi']);
+      expect(producerListSchema.safeParse(res.body).success).toBe(true);
     });
   });
 

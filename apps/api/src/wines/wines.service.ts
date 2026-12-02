@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import type { Wine as WineResponse } from '@vintner/contracts';
+import type { ProducerList, Wine as WineResponse } from '@vintner/contracts';
 import { EntityManager, In, Repository } from 'typeorm';
 import { Wine } from '../database/entities/index.js';
 
@@ -29,6 +29,16 @@ export class WinesService {
         sku: 'ASC',
       },
     });
+  }
+
+  async listProducers(): Promise<ProducerList> {
+    const rows = await this.wines
+      .createQueryBuilder('wine')
+      .select('wine.producer', 'producer')
+      .distinct(true)
+      .orderBy('wine.producer', 'ASC')
+      .getRawMany<{ producer: string }>();
+    return rows.map((row) => row.producer);
   }
 
   // Wine id to available stock; ids that do not exist are left out.
