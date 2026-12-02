@@ -50,7 +50,14 @@ const newer: SavedRequest = {
 
 describe('SavedRequestList', () => {
   it('lists requests in the given order with count, lines and shortage', () => {
-    render(<SavedRequestList requests={[newer, base]} />);
+    render(
+      <SavedRequestList
+        requests={[newer, base]}
+        total={2}
+        nextCursor={null}
+        hasCursor={false}
+      />,
+    );
 
     expect(screen.getByRole('status')).toHaveTextContent('2 requests');
     const articles = screen.getAllByRole('article');
@@ -78,18 +85,39 @@ describe('SavedRequestList', () => {
   });
 
   it('keeps the API order instead of sorting by date', () => {
-    render(<SavedRequestList requests={[base, newer]} />);
+    render(
+      <SavedRequestList
+        requests={[base, newer]}
+        total={2}
+        nextCursor={null}
+        hasCursor={false}
+      />,
+    );
     const headings = screen.getAllByRole('heading').map((h) => h.textContent);
     expect(headings).toEqual(['Cellar Door', 'Bistro Nord']);
   });
 
   it('uses the singular for one request', () => {
-    render(<SavedRequestList requests={[base]} />);
+    render(
+      <SavedRequestList
+        requests={[base]}
+        total={1}
+        nextCursor={null}
+        hasCursor={false}
+      />,
+    );
     expect(screen.getByRole('status')).toHaveTextContent(/^1 request$/);
   });
 
   it('shows the empty state with a link to a new request', () => {
-    render(<SavedRequestList requests={[]} />);
+    render(
+      <SavedRequestList
+        requests={[]}
+        total={0}
+        nextCursor={null}
+        hasCursor={false}
+      />,
+    );
 
     expect(screen.getByRole('status')).toHaveTextContent('0 requests');
     expect(
@@ -99,5 +127,18 @@ describe('SavedRequestList', () => {
       screen.getByRole('link', { name: 'New order request' }),
     ).toHaveAttribute('href', '/');
     expect(screen.queryByRole('article')).not.toBeInTheDocument();
+  });
+
+  it('shows the total from the API, not the page size, with the pager', () => {
+    render(
+      <SavedRequestList
+        requests={[base]}
+        total={45}
+        nextCursor="8f14e45f-ceea-467a-9575-1d3c1f1e6a11"
+        hasCursor
+      />,
+    );
+    expect(screen.getByRole('status')).toHaveTextContent('45 requests');
+    expect(screen.getByRole('link', { name: 'Next 20' })).toBeInTheDocument();
   });
 });

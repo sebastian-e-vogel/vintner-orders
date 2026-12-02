@@ -48,11 +48,19 @@ afterEach(() => {
   fetchMock.mockReset();
 });
 
+async function getRequests() {
+  const result = await getSavedRequests();
+  if (result.status !== 'ok') throw new Error('expected ok');
+  return result.requests;
+}
+
 describe('getSavedRequests', () => {
   it('maps every field to the UI type', async () => {
     respond(page([item()]));
 
-    await expect(getSavedRequests()).resolves.toEqual([
+    const result = await getSavedRequests();
+    expect(result).toMatchObject({ status: 'ok', nextCursor: null });
+    expect(result.status === 'ok' && result.requests).toEqual([
       {
         id: '8f14e45f-ceea-467a-9575-1d3c1f1e6a11',
         savedAt: '2026-11-10T09:00:00.000Z',
@@ -79,9 +87,31 @@ describe('getSavedRequests', () => {
       },
     ]);
     expect(fetchMock).toHaveBeenCalledWith(
-      'http://api.test/order-requests?limit=100',
+      'http://api.test/order-requests?limit=20',
       expect.objectContaining({ cache: 'no-store' }),
     );
+  });
+
+  it('sends the cursor and returns the next one', async () => {
+    const cursor = '8f14e45f-ceea-467a-9575-1d3c1f1e6a99';
+    const next = '8f14e45f-ceea-467a-9575-1d3c1f1e6a98';
+    respond({ items: [item()], nextCursor: next });
+
+    await expect(getSavedRequests(cursor)).resolves.toMatchObject({
+      status: 'ok',
+      nextCursor: next,
+    });
+    expect(fetchMock).toHaveBeenCalledWith(
+      `http://api.test/order-requests?limit=20&cursor=${cursor}`,
+      expect.anything(),
+    );
+  });
+
+  it('reports a 400 as an invalid cursor', async () => {
+    respond({ error: 'invalid_request' }, 400);
+    await expect(getSavedRequests('nope')).resolves.toEqual({
+      status: 'invalid-cursor',
+    });
   });
 
   it('formats the bottle size from sizeMl', async () => {
@@ -97,7 +127,7 @@ describe('getSavedRequests', () => {
       ]),
     );
 
-    const [request] = await getSavedRequests();
+    const [request] = await getRequests();
     expect(request.lines.map((l) => l.size)).toEqual(['1.5 L', '375 ml']);
   });
 
@@ -113,7 +143,7 @@ describe('getSavedRequests', () => {
       ]),
     );
 
-    const [request] = await getSavedRequests();
+    const [request] = await getRequests();
     expect(request.note).toBeUndefined();
     expect(request.lines[0].vintage).toBeNull();
   });
@@ -126,13 +156,13 @@ describe('getSavedRequests', () => {
     });
     respond(page([older, newer]));
 
-    const result = await getSavedRequests();
+    const result = await getRequests();
     expect(result.map((r) => r.id)).toEqual([older.id, newer.id]);
   });
 
   it('returns an empty list', async () => {
     respond(page([]));
-    await expect(getSavedRequests()).resolves.toEqual([]);
+    await expect(getRequests()).resolves.toEqual([]);
   });
 
   it.each([

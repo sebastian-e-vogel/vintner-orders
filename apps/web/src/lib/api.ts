@@ -14,6 +14,15 @@ export async function apiRequest(
   return fetch(`${apiUrl}${path}`, { ...init, cache: 'no-store' });
 }
 
+export class ApiError extends Error {
+  constructor(
+    readonly status: number,
+    path: string,
+  ) {
+    super(`API request failed: ${status} ${path}`);
+  }
+}
+
 export async function apiFetch<T>(
   path: string,
   schema: { parse: (data: unknown) => T },
@@ -21,7 +30,7 @@ export async function apiFetch<T>(
 ): Promise<T> {
   const response = await apiRequest(path, init);
   if (!response.ok) {
-    throw new Error(`API request failed: ${response.status} ${path}`);
+    throw new ApiError(response.status, path);
   }
   return schema.parse(await response.json());
 }
