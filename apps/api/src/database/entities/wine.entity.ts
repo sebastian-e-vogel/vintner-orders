@@ -1,10 +1,10 @@
-import { Check, Column, Entity, PrimaryColumn } from 'typeorm';
+import { Check, Column, Entity, PrimaryGeneratedColumn } from 'typeorm';
 
 @Entity()
 @Check('CHK_wine_available_non_negative', '"available" >= 0')
 @Check('CHK_wine_size_ml_positive', '"size_ml" > 0')
 export class Wine {
-  @PrimaryColumn({ type: 'uuid', default: () => 'gen_random_uuid()' })
+  @PrimaryGeneratedColumn('uuid')
   id: string;
 
   @Column({ type: 'varchar' })

@@ -5,7 +5,7 @@ import {
   Index,
   JoinColumn,
   ManyToOne,
-  PrimaryColumn,
+  PrimaryGeneratedColumn,
   type Relation,
 } from 'typeorm';
 import { Customer } from './customer.entity.js';
@@ -21,7 +21,7 @@ export enum InventoryPolicy {
 @Index(['salesRepId', 'createdAt'])
 @Index('IDX_order_request_created_at_id', ['createdAt', 'id'])
 export class OrderRequest {
-  @PrimaryColumn({ type: 'uuid', default: () => 'gen_random_uuid()' })
+  @PrimaryGeneratedColumn('uuid')
   id: string;
 
   @Column({ type: 'uuid', unique: true })

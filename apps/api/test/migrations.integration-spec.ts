@@ -47,6 +47,16 @@ describe('migrations', () => {
 
     expect(await userTables()).toEqual([]);
   });
+
+  it('leaves entity metadata and the migrated schema with no pending changes', async () => {
+    await dataSource.runMigrations({ transaction: 'each' });
+
+    const { upQueries } = await dataSource.driver.createSchemaBuilder().log();
+
+    expect(upQueries.map((q) => q.query)).toEqual([]);
+    await dataSource.dropDatabase();
+  });
+
   describe('wine region and size_ml', () => {
     const insertLegacy = (sku: string, format: string) =>
       dataSource.query(
