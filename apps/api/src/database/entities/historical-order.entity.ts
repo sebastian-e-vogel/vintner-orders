@@ -4,7 +4,7 @@ import {
   Index,
   JoinColumn,
   ManyToOne,
-  PrimaryColumn,
+  PrimaryGeneratedColumn,
   type Relation,
 } from 'typeorm';
 import { Customer } from './customer.entity.js';
@@ -14,7 +14,7 @@ import { SalesRep } from './sales-rep.entity.js';
 @Index(['customerId', 'orderedAt'])
 @Index(['salesRepId', 'orderedAt'])
 export class HistoricalOrder {
-  @PrimaryColumn({ type: 'uuid', default: () => 'gen_random_uuid()' })
+  @PrimaryGeneratedColumn('uuid')
   id: string;
 
   @ManyToOne(() => Customer, { nullable: false, onDelete: 'RESTRICT' })

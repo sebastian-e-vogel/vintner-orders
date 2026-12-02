@@ -5,7 +5,7 @@ import {
   Index,
   JoinColumn,
   ManyToOne,
-  PrimaryColumn,
+  PrimaryGeneratedColumn,
   type Relation,
 } from 'typeorm';
 import { HistoricalOrder } from './historical-order.entity.js';
@@ -14,7 +14,7 @@ import { Wine } from './wine.entity.js';
 @Entity()
 @Check('CHK_historical_order_item_quantity_positive', '"quantity" > 0')
 export class HistoricalOrderItem {
-  @PrimaryColumn({ type: 'uuid', default: () => 'gen_random_uuid()' })
+  @PrimaryGeneratedColumn('uuid')
   id: string;
 
   @ManyToOne(() => HistoricalOrder, { nullable: false, onDelete: 'RESTRICT' })

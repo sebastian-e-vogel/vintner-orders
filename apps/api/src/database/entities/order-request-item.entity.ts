@@ -5,7 +5,7 @@ import {
   Index,
   JoinColumn,
   ManyToOne,
-  PrimaryColumn,
+  PrimaryGeneratedColumn,
   type Relation,
 } from 'typeorm';
 import { OrderRequest } from './order-request.entity.js';
@@ -15,7 +15,7 @@ import { Wine } from './wine.entity.js';
 @Index(['requestId', 'wineId'], { unique: true })
 @Check('CHK_order_request_item_quantity_positive', '"quantity" > 0')
 export class OrderRequestItem {
-  @PrimaryColumn({ type: 'uuid', default: () => 'gen_random_uuid()' })
+  @PrimaryGeneratedColumn('uuid')
   id: string;
 
   @ManyToOne(() => OrderRequest, { nullable: false, onDelete: 'CASCADE' })

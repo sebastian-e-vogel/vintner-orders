@@ -8,6 +8,9 @@ export const createDataSourceOptions = (
   env: DatabaseEnv,
 ): DataSourceOptions => ({
   type: 'postgres',
+  uuidExtension: 'pgcrypto',
+  // Extensions are not part of our migrations; TypeORM would create pgcrypto on connect.
+  installExtensions: false,
   host: env.POSTGRES_HOST,
   port: env.POSTGRES_PORT,
   username: env.POSTGRES_USER,
