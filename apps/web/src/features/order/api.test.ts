@@ -42,6 +42,32 @@ afterEach(() => {
   fetchMock.mockReset();
 });
 
+describe('getWines', () => {
+  const page = (items: unknown[]) => ({ items, nextCursor: null });
+
+  it('reads the first page of 100 and never caches', async () => {
+    respond(page([wine]));
+    await expect(getWines()).resolves.toEqual([wine]);
+    expect(fetchMock).toHaveBeenCalledWith(
+      'http://api.test/wines?limit=100',
+      expect.objectContaining({ cache: 'no-store' }),
+    );
+  });
+
+  it('returns an empty list', async () => {
+    respond(page([]));
+    await expect(getWines()).resolves.toEqual([]);
+  });
+
+  it.each([
+    ['a bare list', [wine]],
+    ['an invalid wine', page([{ ...wine, sizeMl: 0 }])],
+  ])('rejects %s', async (_name, body) => {
+    respond(body);
+    await expect(getWines()).rejects.toThrow();
+  });
+});
+
 describe.each([
   [
     'getCustomers',
@@ -50,7 +76,6 @@ describe.each([
     customer,
     { ...customer, id: 'x' },
   ],
-  ['getWines', getWines, '/wines', wine, { ...wine, sizeMl: 0 }],
   [
     'getRecentWines',
     getRecentWines,
