@@ -1,12 +1,15 @@
-import { Controller, Get, Param, Res } from '@nestjs/common';
+import { Controller, Get, Param, Query, Res } from '@nestjs/common';
 import { ApiOperation, ApiResponse } from '@nestjs/swagger';
 import type { Response } from 'express';
 import {
   customerIdSchema,
   customerListSchema,
+  customerSchema,
+  customersQuerySchema,
   lastTimeResponseSchema,
   saveOrderRequestInvalidSchema,
   type Customer,
+  type CustomersQuery,
   type LastTime,
 } from '@vintner/contracts';
 import { CustomersService } from './customers.service.js';
@@ -16,14 +19,40 @@ export class CustomersController {
   constructor(private readonly customers: CustomersService) {}
 
   @Get()
-  @ApiOperation({ summary: 'List customers' })
+  @ApiOperation({ summary: 'Search customers by name or contact name' })
   @ApiResponse({
     status: 200,
-    description: 'Customers',
+    description: 'Up to `limit` customers ordered by name',
     standardSchema: customerListSchema,
   })
-  list(): Promise<Customer[]> {
-    return this.customers.list();
+  @ApiResponse({
+    status: 400,
+    description: 'Invalid request',
+    standardSchema: saveOrderRequestInvalidSchema,
+  })
+  list(
+    @Query({ schema: customersQuerySchema }) query: CustomersQuery,
+  ): Promise<Customer[]> {
+    return this.customers.list(query);
+  }
+
+  @Get(':id')
+  @ApiOperation({ summary: 'Get one customer' })
+  @ApiResponse({
+    status: 200,
+    description: 'The customer',
+    standardSchema: customerSchema,
+  })
+  @ApiResponse({
+    status: 400,
+    description: 'Invalid request',
+    standardSchema: saveOrderRequestInvalidSchema,
+  })
+  @ApiResponse({ status: 404, description: 'Customer not found' })
+  get(
+    @Param('id', { schema: customerIdSchema }) id: string,
+  ): Promise<Customer> {
+    return this.customers.get(id);
   }
 
   @Get(':id/last-time')

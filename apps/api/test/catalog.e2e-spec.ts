@@ -168,4 +168,78 @@ describe('Wine and customer lists (e2e)', () => {
       expect(customerListSchema.safeParse(res.body).success).toBe(true);
     });
   });
+
+  describe('GET /customers search and GET /customers/:id', () => {
+    const UNKNOWN = '00000000-0000-4000-8000-000000000999';
+    const server = () => request(app.getHttpServer());
+    const names = (body: { name: string }[]) => body.map((c) => c.name);
+
+    beforeEach(async () => {
+      const customer = (name: string, contactName: string) => ({
+        name,
+        contactName,
+        email: `${name}@example.com`,
+        phone: '555-0100',
+      });
+      await dataSource
+        .getRepository(Customer)
+        .save([
+          customer('Café Rosé', 'Ana'),
+          customer('Bodega 100%', 'José Núñez'),
+          customer('Bodega 1000', 'Rita'),
+          customer('Cellar Door', 'Rosa'),
+        ]);
+    });
+
+    it('matches name and contact name ignoring case and accents', async () => {
+      const byName = await server().get('/customers?q=CAFE').expect(200);
+      expect(names(byName.body)).toEqual(['Café Rosé']);
+      const byContact = await server().get('/customers?q=nunez').expect(200);
+      expect(names(byContact.body)).toEqual(['Bodega 100%']);
+      const typedAccent = await server().get('/customers?q=ROSÉ').expect(200);
+      expect(names(typedAccent.body)).toEqual(['Café Rosé']);
+    });
+
+    it('treats % and _ in q literally', async () => {
+      const res = await server().get('/customers?q=100%25').expect(200);
+      expect(names(res.body)).toEqual(['Bodega 100%']);
+      await server().get('/customers?q=%25%25%25').expect(200).expect([]);
+    });
+
+    it('returns an empty array when nothing matches', async () => {
+      await server().get('/customers?q=zzz').expect(200).expect([]);
+    });
+
+    it('limits the list ordered by name', async () => {
+      const res = await server().get('/customers?limit=2').expect(200);
+      expect(names(res.body)).toEqual(['Bodega 100%', 'Bodega 1000']);
+    });
+
+    it.each(['q=ab', 'q=%20%20a%20', 'limit=0', 'limit=51', 'limit=abc'])(
+      'returns 400 for %s',
+      async (query) => {
+        const res = await server().get(`/customers?${query}`).expect(400);
+        expect(res.body.reason).toBe('invalid_request');
+      },
+    );
+
+    it('returns one customer by id', async () => {
+      const [{ id }] = await dataSource
+        .getRepository(Customer)
+        .findBy({ name: 'Cellar Door' });
+      const res = await server().get(`/customers/${id}`).expect(200);
+      expect(res.body).toEqual({
+        id,
+        name: 'Cellar Door',
+        contactName: 'Rosa',
+        email: 'Cellar Door@example.com',
+        phone: '555-0100',
+      });
+    });
+
+    it('returns 404 for an unknown id and 400 for an invalid one', async () => {
+      await server().get(`/customers/${UNKNOWN}`).expect(404);
+      await server().get('/customers/not-a-uuid').expect(400);
+    });
+  });
 });

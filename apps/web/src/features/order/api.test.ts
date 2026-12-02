@@ -46,7 +46,7 @@ describe.each([
   [
     'getCustomers',
     getCustomers,
-    '/customers',
+    '/customers?limit=50',
     customer,
     { ...customer, id: 'x' },
   ],
