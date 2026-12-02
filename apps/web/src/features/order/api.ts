@@ -13,7 +13,8 @@ import { apiFetch, apiRequest } from '@/lib/api';
 import type { SaveResult } from './saveResult';
 
 export function getCustomers() {
-  return apiFetch('/customers', customerListSchema);
+  // The API returns at most 50 until the customer combobox replaces this list.
+  return apiFetch('/customers?limit=50', customerListSchema);
 }
 
 export function getWines() {

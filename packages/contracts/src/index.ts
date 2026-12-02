@@ -17,6 +17,13 @@ export const customerSchema = z.object({
 export type Customer = z.infer<typeof customerSchema>;
 
 export const customerListSchema = z.array(customerSchema);
+
+// Without `q` the list is the first `limit` customers.
+export const customersQuerySchema = z.object({
+  q: z.string().trim().min(3).optional(),
+  limit: z.coerce.number().int().min(1).max(50).default(20),
+});
+export type CustomersQuery = z.infer<typeof customersQuerySchema>;
 export * from './order-request.js';
 export * from './save-order-request.js';
 export * from './saved-order-requests.js';

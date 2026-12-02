@@ -83,10 +83,12 @@ export function setup() {
     throw new Error('The inventory policy must be "strict" for the benchmark.');
   }
 
-  const customers = get('/customers').json();
-  const customerIds = customers.map((c) => c.id);
+  // /customers returns at most 50 now, so check the two fixed customers by id.
+  const customerIds = get('/customers?limit=50')
+    .json()
+    .map((c) => c.id);
   for (const id of [HEAVY_CUSTOMER_ID, LIGHT_CUSTOMER_ID]) {
-    if (!customerIds.includes(id)) {
+    if (get(`/customers/${id}`).status !== 200) {
       throw new Error(
         `Customer ${id} not found. The seed changed; see perf/k6/data.js.`,
       );
@@ -101,7 +103,7 @@ export function setup() {
   if (wines.length < 100)
     throw new Error('Too few wines with stock; is this the perf database?');
   return {
-    customerIds: customerIds.slice(0, 500),
+    customerIds,
     wineIds: wines.slice(0, 2000).map((w) => w.id),
   };
 }

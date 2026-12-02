@@ -2,6 +2,7 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import type {
   Customer as CustomerResponse,
+  CustomersQuery,
   LastTime,
   Wine as WineResponse,
 } from '@vintner/contracts';
@@ -44,8 +45,26 @@ export class CustomersService {
     private readonly customers: Repository<Customer>,
   ) {}
 
-  list(): Promise<CustomerResponse[]> {
-    return this.customers.find({
+  list({ q, limit }: CustomersQuery): Promise<CustomerResponse[]> {
+    const query = this.customers
+      .createQueryBuilder('c')
+      .select(['c.id', 'c.name', 'c.contactName', 'c.email', 'c.phone'])
+      .orderBy('c.name', 'ASC')
+      .addOrderBy('c.id', 'ASC')
+      .limit(limit);
+    if (q) {
+      // Escape LIKE wildcards so the term matches literally.
+      const term = `%${q.replace(/[\\%_]/g, '\\$&')}%`;
+      query.where(
+        `(unaccent(c.name) ILIKE unaccent(:term) OR unaccent(c.contact_name) ILIKE unaccent(:term))`,
+        { term },
+      );
+    }
+    return query.getMany();
+  }
+
+  async get(id: string): Promise<CustomerResponse> {
+    const customer = await this.customers.findOne({
       select: {
         id: true,
         name: true,
@@ -53,8 +72,10 @@ export class CustomersService {
         email: true,
         phone: true,
       },
-      order: { name: 'ASC', id: 'ASC' },
+      where: { id },
     });
+    if (!customer) throw new NotFoundException('Customer not found.');
+    return customer;
   }
 
   // Pass the manager of an open transaction to check inside it.
