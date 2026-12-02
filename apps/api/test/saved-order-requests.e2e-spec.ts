@@ -2,7 +2,7 @@ import { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import {
   savedRequestCountSchema,
-  savedRequestListSchema,
+  savedRequestPageSchema,
 } from '@vintner/contracts';
 import { randomUUID } from 'node:crypto';
 import request from 'supertest';
@@ -42,6 +42,9 @@ describe('GET /order-requests and /order-requests/count (e2e)', () => {
       .expect(201)
       .then((res) => res.body.id as string);
 
+  const ids = (body: { items: { id: string }[] }) =>
+    body.items.map((r) => r.id);
+
   it('returns an empty list and count 0 when nothing is saved', async () => {
     const list = await request(app.getHttpServer())
       .get('/order-requests')
@@ -50,7 +53,7 @@ describe('GET /order-requests and /order-requests/count (e2e)', () => {
       .get('/order-requests/count')
       .expect(200);
 
-    expect(list.body).toEqual([]);
+    expect(list.body).toEqual({ items: [], nextCursor: null });
     expect(count.body).toEqual({ count: 0 });
   });
 
@@ -60,7 +63,6 @@ describe('GET /order-requests and /order-requests/count (e2e)', () => {
       { wineId: data.plenty.id, quantity: 2 },
       { wineId: data.none.id, quantity: 1 },
     ]);
-    // Same timestamp as the second: the lowest id goes first.
     const older = await dataSource
       .getRepository(OrderRequest)
       .findOneByOrFail({ id: first });
@@ -78,8 +80,8 @@ describe('GET /order-requests and /order-requests/count (e2e)', () => {
       .get('/order-requests/count')
       .expect(200);
 
-    expect(savedRequestListSchema.safeParse(res.body).success).toBe(true);
-    expect(res.body.map((r: { id: string }) => r.id)).toEqual([second, first]);
+    expect(savedRequestPageSchema.safeParse(res.body).success).toBe(true);
+    expect(ids(res.body)).toEqual([second, first]);
     expect(count.body).toEqual({ count: 2 });
     expect(savedRequestCountSchema.safeParse(count.body).success).toBe(true);
 
@@ -100,7 +102,7 @@ describe('GET /order-requests and /order-requests/count (e2e)', () => {
       sizeMl,
       sku,
     });
-    expect(res.body[0]).toEqual({
+    expect(res.body.items[0]).toEqual({
       id: second,
       createdAt: expect.any(String),
       policy: 'flexible',
@@ -119,7 +121,7 @@ describe('GET /order-requests and /order-requests/count (e2e)', () => {
         { wine: wine(data.none), quantity: 1, availableAtSave: 0, shortBy: 1 },
       ],
     });
-    expect(res.body[1].lines).toEqual([
+    expect(res.body.items[1].lines).toEqual([
       { wine: wine(data.few), quantity: 5, availableAtSave: 3, shortBy: 2 },
     ]);
   });
@@ -131,21 +133,74 @@ describe('GET /order-requests and /order-requests/count (e2e)', () => {
     const res = await request(app.getHttpServer())
       .get('/order-requests')
       .expect(200);
-    expect(res.body[0].lines[0]).toMatchObject({
+    expect(res.body.items[0].lines[0]).toMatchObject({
       availableAtSave: 3,
       shortBy: 0,
     });
   });
 
-  it('breaks a createdAt tie with the lowest id', async () => {
-    const ids = [await save([{ wineId: data.few.id, quantity: 1 }])];
-    ids.push(await save([{ wineId: data.few.id, quantity: 1 }]));
-    ids.push(await save([{ wineId: data.few.id, quantity: 1 }]));
+  it('breaks a createdAt tie with the highest id', async () => {
+    const saved = [await save([{ wineId: data.few.id, quantity: 1 }])];
+    saved.push(await save([{ wineId: data.few.id, quantity: 1 }]));
+    saved.push(await save([{ wineId: data.few.id, quantity: 1 }]));
     await dataSource.query('UPDATE order_request SET created_at = now()');
 
     const res = await request(app.getHttpServer())
       .get('/order-requests')
       .expect(200);
-    expect(res.body.map((r: { id: string }) => r.id)).toEqual(ids.sort());
+    expect(ids(res.body)).toEqual(saved.sort().reverse());
+  });
+
+  const page = (query: string) =>
+    request(app.getHttpServer()).get(`/order-requests?${query}`);
+
+  it('walks every page once, with ties and a request saved meanwhile', async () => {
+    const saved: string[] = [];
+    for (let n = 0; n < 5; n++) {
+      saved.push(await save([{ wineId: data.few.id, quantity: 1 }]));
+    }
+    await dataSource.query('UPDATE order_request SET created_at = now()');
+    const expected = [...saved].sort().reverse();
+
+    const first = await page('limit=2').expect(200);
+    expect(ids(first.body)).toEqual(expected.slice(0, 2));
+    expect(first.body.nextCursor).toBe(expected[1]);
+
+    // Newer than everything: must not show up on later pages.
+    await save([{ wineId: data.few.id, quantity: 1 }]);
+
+    const second = await page(`limit=2&cursor=${first.body.nextCursor}`).expect(
+      200,
+    );
+    expect(ids(second.body)).toEqual(expected.slice(2, 4));
+    const last = await page(`limit=2&cursor=${second.body.nextCursor}`).expect(
+      200,
+    );
+    expect(ids(last.body)).toEqual(expected.slice(4));
+    expect(last.body.nextCursor).toBeNull();
+  });
+
+  it('returns nextCursor null when the page is exactly full and last', async () => {
+    await save([{ wineId: data.few.id, quantity: 1 }]);
+    await save([{ wineId: data.few.id, quantity: 1 }]);
+    const res = await page('limit=2').expect(200);
+    expect(res.body.items).toHaveLength(2);
+    expect(res.body.nextCursor).toBeNull();
+  });
+
+  it.each(['limit=0', 'limit=101', 'limit=abc', 'cursor=not-a-uuid'])(
+    'rejects %s with 400',
+    async (query) => {
+      const res = await page(query).expect(400);
+      expect(res.body.reason).toBe('invalid_request');
+    },
+  );
+
+  it('rejects an unknown cursor with 400', async () => {
+    const res = await page(`cursor=${randomUUID()}`).expect(400);
+    expect(res.body).toEqual({
+      reason: 'invalid_request',
+      fieldErrors: { cursor: 'Unknown cursor' },
+    });
   });
 });

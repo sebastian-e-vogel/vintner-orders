@@ -6,12 +6,14 @@ import {
   type SaveOrderRequestRejected,
   type SaveOrderRequestResponse,
   type SavedRequestCount,
-  type SavedRequestListItem,
+  type SavedRequestPage,
+  type SavedRequestsQuery,
 } from '@vintner/contracts';
 import { createHash } from 'node:crypto';
 import { DataSource, In, Repository } from 'typeorm';
 import { OrderRequest, OrderRequestItem } from '../database/entities/index.js';
 import { InventoryPolicy } from '../database/entities/order-request.entity.js';
+import { invalidRequest } from '../common/invalid-request.js';
 import { CustomersService } from '../customers/customers.service.js';
 import { SalesRepsService } from '../sales-reps/sales-reps.service.js';
 import { WinesService } from '../wines/wines.service.js';
@@ -146,15 +148,30 @@ export class OrderRequestsService {
     });
   }
 
-  // Two queries however many requests: requests with customer and sales rep,
-  // then their lines with the wine. Reads through the entity relations, so no
-  // other module's logic is repeated.
-  async list(): Promise<SavedRequestListItem[]> {
-    const requests = await this.orderRequests.find({
-      relations: { customer: true, salesRep: true },
-      order: { createdAt: 'DESC', id: 'ASC' },
-    });
-    if (requests.length === 0) return [];
+  // One page, newest first, read through the (created_at, id) index. Then the
+  // lines of the page's requests. The cursor is the id of the last request.
+  async list({ cursor, limit }: SavedRequestsQuery): Promise<SavedRequestPage> {
+    if (cursor && !(await this.orderRequests.existsBy({ id: cursor }))) {
+      throw invalidRequest({ cursor: 'Unknown cursor' });
+    }
+    const query = this.orderRequests
+      .createQueryBuilder('request')
+      .innerJoinAndSelect('request.customer', 'customer')
+      .innerJoinAndSelect('request.salesRep', 'salesRep')
+      .orderBy('request.createdAt', 'DESC')
+      .addOrderBy('request.id', 'DESC')
+      .limit(limit + 1);
+    if (cursor) {
+      query.where(
+        '(request.created_at, request.id) < (SELECT created_at, id FROM order_request WHERE id = :cursor)',
+        { cursor },
+      );
+    }
+    const rows = await query.getMany();
+    const requests = rows.slice(0, limit);
+    const nextCursor =
+      rows.length > limit ? requests[requests.length - 1].id : null;
+    if (requests.length === 0) return { items: [], nextCursor };
 
     const items = await this.orderRequestItems.find({
       where: { requestId: In(requests.map((request) => request.id)) },
@@ -169,7 +186,7 @@ export class OrderRequestsService {
       ]);
     }
 
-    return requests.map((request) => ({
+    const page = requests.map((request) => ({
       id: request.id,
       createdAt: request.createdAt.toISOString(),
       policy: request.inventoryPolicy,
@@ -196,6 +213,7 @@ export class OrderRequestsService {
         shortBy: Math.max(0, item.quantity - item.availableAtSave),
       })),
     }));
+    return { items: page, nextCursor };
   }
 
   async count(): Promise<SavedRequestCount> {

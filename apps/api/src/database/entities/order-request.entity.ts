@@ -19,6 +19,7 @@ export enum InventoryPolicy {
 @Entity()
 @Index(['customerId', 'createdAt'])
 @Index(['salesRepId', 'createdAt'])
+@Index('IDX_order_request_created_at_id', ['createdAt', 'id'])
 export class OrderRequest {
   @PrimaryColumn({ type: 'uuid', default: () => 'gen_random_uuid()' })
   id: string;

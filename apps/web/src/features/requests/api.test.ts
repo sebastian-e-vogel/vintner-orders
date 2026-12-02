@@ -31,6 +31,8 @@ const item = (over: Record<string, unknown> = {}) => ({
   ...over,
 });
 
+const page = (items: unknown[]) => ({ items, nextCursor: null });
+
 function respond(body: unknown, status = 200) {
   fetchMock.mockResolvedValue(new Response(JSON.stringify(body), { status }));
 }
@@ -48,7 +50,7 @@ afterEach(() => {
 
 describe('getSavedRequests', () => {
   it('maps every field to the UI type', async () => {
-    respond([item()]);
+    respond(page([item()]));
 
     await expect(getSavedRequests()).resolves.toEqual([
       {
@@ -77,21 +79,23 @@ describe('getSavedRequests', () => {
       },
     ]);
     expect(fetchMock).toHaveBeenCalledWith(
-      'http://api.test/order-requests',
+      'http://api.test/order-requests?limit=100',
       expect.objectContaining({ cache: 'no-store' }),
     );
   });
 
   it('formats the bottle size from sizeMl', async () => {
     const [line] = item().lines;
-    respond([
-      item({
-        lines: [
-          { ...line, wine: { ...line.wine, sizeMl: 1500 } },
-          { ...line, wine: { ...line.wine, sizeMl: 375 } },
-        ],
-      }),
-    ]);
+    respond(
+      page([
+        item({
+          lines: [
+            { ...line, wine: { ...line.wine, sizeMl: 1500 } },
+            { ...line, wine: { ...line.wine, sizeMl: 375 } },
+          ],
+        }),
+      ]),
+    );
 
     const [request] = await getSavedRequests();
     expect(request.lines.map((l) => l.size)).toEqual(['1.5 L', '375 ml']);
@@ -100,12 +104,14 @@ describe('getSavedRequests', () => {
   it('keeps a null vintage and drops empty notes', async () => {
     const base = item();
     const [line] = base.lines;
-    respond([
-      item({
-        notes: '',
-        lines: [{ ...line, wine: { ...line.wine, vintage: null } }],
-      }),
-    ]);
+    respond(
+      page([
+        item({
+          notes: '',
+          lines: [{ ...line, wine: { ...line.wine, vintage: null } }],
+        }),
+      ]),
+    );
 
     const [request] = await getSavedRequests();
     expect(request.note).toBeUndefined();
@@ -118,21 +124,21 @@ describe('getSavedRequests', () => {
       id: '8f14e45f-ceea-467a-9575-1d3c1f1e6a13',
       createdAt: '2026-12-01T09:00:00.000Z',
     });
-    respond([older, newer]);
+    respond(page([older, newer]));
 
     const result = await getSavedRequests();
     expect(result.map((r) => r.id)).toEqual([older.id, newer.id]);
   });
 
   it('returns an empty list', async () => {
-    respond([]);
+    respond(page([]));
     await expect(getSavedRequests()).resolves.toEqual([]);
   });
 
   it.each([
-    ['bad id', [item({ id: 'nope' })]],
-    ['missing customer', [item({ customer: undefined })]],
-    ['not an array', { items: [] }],
+    ['bad id', page([item({ id: 'nope' })])],
+    ['missing customer', page([item({ customer: undefined })])],
+    ['not a page', [item()]],
   ])('rejects a malformed response: %s', async (_name, body) => {
     respond(body);
     await expect(getSavedRequests()).rejects.toThrow();

@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Post, Res } from '@nestjs/common';
+import { Body, Controller, Get, Post, Query, Res } from '@nestjs/common';
 import { ApiHeader, ApiOperation, ApiResponse } from '@nestjs/swagger';
 import {
   orderRequestSchema,
@@ -6,11 +6,13 @@ import {
   saveOrderRequestRejectedSchema,
   saveOrderRequestResponseSchema,
   savedRequestCountSchema,
-  savedRequestListSchema,
+  savedRequestPageSchema,
+  savedRequestsQuerySchema,
   type OrderRequest,
   type SaveOrderRequestResponse,
   type SavedRequestCount,
-  type SavedRequestListItem,
+  type SavedRequestPage,
+  type SavedRequestsQuery,
 } from '@vintner/contracts';
 import type { Response } from 'express';
 import { IdempotencyKey } from '../common/idempotency-key.decorator.js';
@@ -58,14 +60,21 @@ export class OrderRequestsController {
   }
 
   @Get()
-  @ApiOperation({ summary: 'List saved order requests' })
+  @ApiOperation({ summary: 'List saved order requests, newest first' })
   @ApiResponse({
     status: 200,
-    description: 'Saved requests',
-    standardSchema: savedRequestListSchema,
+    description: 'One page; `nextCursor` is null on the last page',
+    standardSchema: savedRequestPageSchema,
   })
-  list(): Promise<SavedRequestListItem[]> {
-    return this.orderRequests.list();
+  @ApiResponse({
+    status: 400,
+    description: 'Invalid `limit` or `cursor`',
+    standardSchema: saveOrderRequestInvalidSchema,
+  })
+  list(
+    @Query({ schema: savedRequestsQuerySchema }) query: SavedRequestsQuery,
+  ): Promise<SavedRequestPage> {
+    return this.orderRequests.list(query);
   }
 
   @Get('count')
