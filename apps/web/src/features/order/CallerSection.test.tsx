@@ -17,8 +17,7 @@ function renderSection(
   };
   render(
     <CallerSection
-      customers={customersFixture}
-      customerId=""
+      customer={null}
       name=""
       phone=""
       errors={{}}
@@ -35,7 +34,7 @@ describe('CallerSection', () => {
     expect(
       screen.getByRole('heading', { name: /Who's calling\?/ }),
     ).toBeVisible();
-    expect(screen.getByLabelText('Customer').tagName).toBe('SELECT');
+    expect(screen.getByLabelText('Customer')).toHaveRole('combobox');
     expect(screen.getByLabelText('Caller name')).toHaveAttribute(
       'type',
       'text',
@@ -44,17 +43,11 @@ describe('CallerSection', () => {
       'type',
       'tel',
     );
-    const options = screen.getAllByRole('option');
-    expect(options[0]).toHaveTextContent('Choose a customer…');
-    expect(options.slice(1).map((o) => o.textContent)).toEqual(
-      customersFixture.map((c) => c.name),
-    );
   });
 
-  it('reports the chosen customer', async () => {
-    const { user, onCustomerChange } = renderSection();
-    await user.selectOptions(screen.getByLabelText('Customer'), bellavista.id);
-    expect(onCustomerChange).toHaveBeenCalledWith(bellavista.id);
+  it('shows the chosen customer by name', () => {
+    renderSection({ customer: bellavista });
+    expect(screen.getByLabelText('Customer')).toHaveValue(bellavista.name);
   });
 
   it('hides the usual contact row until a customer is selected', () => {
@@ -64,7 +57,7 @@ describe('CallerSection', () => {
 
   it('offers the button, which fills both fields, without prefilling', async () => {
     const { user, onNameChange, onPhoneChange } = renderSection({
-      customerId: bellavista.id,
+      customer: bellavista,
     });
     expect(screen.getByText(bellavista.contactName)).toBeVisible();
     expect(onNameChange).not.toHaveBeenCalled();
@@ -75,7 +68,7 @@ describe('CallerSection', () => {
 
   it('shows the note instead of the button when both fields match', () => {
     renderSection({
-      customerId: bellavista.id,
+      customer: bellavista,
       name: bellavista.contactName,
       phone: bellavista.phone,
     });
@@ -87,7 +80,7 @@ describe('CallerSection', () => {
 
   it('keeps the button when only one field matches', () => {
     renderSection({
-      customerId: bellavista.id,
+      customer: bellavista,
       name: bellavista.contactName,
       phone: '123',
     });
@@ -128,15 +121,5 @@ describe('CallerSection', () => {
     expect(screen.getByLabelText('Caller phone')).toHaveAccessibleDescription(
       /At least 7 digits\. Phone number needs/,
     );
-  });
-
-  it('explains that there are no customers and disables the select', () => {
-    renderSection({ customers: [] });
-    const select = screen.getByLabelText('Customer');
-    expect(select).toBeDisabled();
-    expect(
-      screen.getByRole('option', { name: 'No customers available' }),
-    ).toBeInTheDocument();
-    expect(select).toHaveAccessibleDescription(/no customers yet/);
   });
 });

@@ -3,7 +3,7 @@ import { PageHeading } from '@/components/PageHeading';
 import { saveOrderRequest } from '@/features/order/actions';
 import { NewOrderDraft } from '@/features/order/NewOrderDraft';
 import {
-  getCustomers,
+  getCustomer,
   getLastTime,
   getRecentWines,
   getWines,
@@ -16,18 +16,17 @@ type HomeProps = {
 
 export default async function Home({ searchParams }: HomeProps) {
   await connection();
-  const [{ customer }, { policy }, customers, wines, recentWines] =
+  const [{ customer: customerParam }, { policy }, wines, recentWines] =
     await Promise.all([
       searchParams,
       getInventoryPolicy(),
-      getCustomers(),
       getWines(),
       getRecentWines(),
     ]);
-  const customerId = customers.some(({ id }) => id === customer)
-    ? (customer as string)
-    : '';
-  const lastTime = customerId ? await getLastTime(customerId) : null;
+  // A repeated ?customer= is treated as no customer.
+  const customer =
+    typeof customerParam === 'string' ? await getCustomer(customerParam) : null;
+  const lastTime = customer ? await getLastTime(customer.id) : null;
 
   return (
     <div data-wide>
@@ -37,8 +36,7 @@ export default async function Home({ searchParams }: HomeProps) {
         nothing is reserved or confirmed yet.
       </p>
       <NewOrderDraft
-        customers={customers}
-        customerId={customerId}
+        customer={customer}
         wines={wines}
         recentWines={recentWines}
         policy={policy}

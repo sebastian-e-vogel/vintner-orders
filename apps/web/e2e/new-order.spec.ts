@@ -12,10 +12,18 @@ async function savedCount(page: Page) {
   return Number(text.split(' ')[0]);
 }
 
+// Types part of the seeded customer's name, then picks it from the keyboard.
+async function pickCustomer(page: Page) {
+  await page.getByRole('combobox', { name: 'Customer' }).fill('Taverna');
+  await expect(page.getByRole('option').first()).toBeVisible();
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(new RegExp(`customer=${customerId}`));
+}
+
 async function fillDraft(page: Page) {
   await page.goto('/');
-  await page.getByLabel('Customer').selectOption(customerId);
-  await expect(page).toHaveURL(/customer=/);
+  await pickCustomer(page);
   await page.getByLabel('Caller name').fill('Giulia Ferrante');
   await page.getByLabel('Caller phone').fill('+39 055 555 0101');
   await page.locator(`#quantity-${wineIds.inStock}`).fill('1');
@@ -28,6 +36,48 @@ test('the new order page shows the policy from the API', async ({ page }) => {
     page.getByRole('heading', { name: 'New order request' }),
   ).toBeVisible();
   await expect(page.getByRole('link', { name: 'Strict' })).toBeVisible();
+});
+
+test('finds the caller by typing, arrows and Enter, and restores it on reload', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await pickCustomer(page);
+  const combobox = page.getByRole('combobox', { name: 'Customer' });
+  await expect(combobox).toHaveValue('Taverna Alba');
+  await expect(
+    page.getByRole('heading', { name: 'Last time', level: 2 }),
+  ).toBeVisible();
+
+  await page.reload();
+  await expect(combobox).toHaveValue('Taverna Alba');
+  await expect(
+    page.getByRole('heading', { name: 'Last time', level: 2 }),
+  ).toBeVisible();
+});
+
+test('asks for 3 characters and shows no suggestions before that', async ({
+  page,
+}) => {
+  await page.goto('/');
+  const combobox = page.getByRole('combobox', { name: 'Customer' });
+  await combobox.fill('Ta');
+  await expect(
+    page.getByText(/Type at least 3 characters/).first(),
+  ).toBeVisible();
+  await expect(page.getByRole('listbox')).toHaveCount(0);
+  await combobox.press('Escape');
+  await expect(combobox).toHaveAttribute('aria-expanded', 'false');
+});
+
+test('an unknown customer in the URL shows no caller', async ({ page }) => {
+  await page.goto('/?customer=not-a-customer');
+  await expect(page.getByRole('combobox', { name: 'Customer' })).toHaveValue(
+    '',
+  );
+  await expect(
+    page.getByRole('heading', { name: 'Last time', level: 2 }),
+  ).toHaveCount(0);
 });
 
 test('an empty draft cannot be reviewed', async ({ page }) => {
