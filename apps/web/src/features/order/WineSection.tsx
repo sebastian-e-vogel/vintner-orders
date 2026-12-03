@@ -1,21 +1,31 @@
 'use client';
 
+import { useState } from 'react';
 import { Field } from '@/components/ui/Field';
 import { Select } from '@/components/ui/Select';
 import type { InventoryPolicy } from '@/lib/inventoryPolicy';
 import { groupByProducer } from './groupByProducer';
 import type { GoTo } from './goTo';
+import { focusAtStart } from './focusHelpers';
+import { InvalidWineCursor } from './InvalidWineCursor';
 import { NoWinesMatch } from './NoWinesMatch';
 import { ProducerGroupCard } from './ProducerGroupCard';
 import { validQuery } from './searchQuery';
 import { useWineSearch } from './useWineSearch';
 import { WineSearch } from './WineSearch';
+import { WinesPager } from './WinesPager';
 import type { Wine } from '@vintner/contracts';
 
 export const allProducers = '';
 
 type WineSectionProps = {
   wines: Wine[];
+  // The ?cursor= of this page, '' for the first.
+  cursor: string;
+  nextCursor: string | null;
+  invalidCursor: boolean;
+  // The URL of another page: a cursor, or null for the first.
+  pageHref: (cursor: string | null) => string;
   lines: Record<string, string>;
   policy: InventoryPolicy;
   lastTimeQuantities: Record<string, number>;
@@ -40,6 +50,10 @@ type WineSectionProps = {
 
 export function WineSection({
   wines,
+  cursor,
+  nextCursor,
+  invalidCursor,
+  pageHref,
   lines,
   policy,
   lastTimeQuantities,
@@ -55,6 +69,8 @@ export function WineSection({
   onProducerChange,
   onQuantityChange,
 }: WineSectionProps) {
+  // The page a pager link opened: the list takes focus once that page shows.
+  const [focusCursor, setFocusCursor] = useState<string>();
   const groups = groupByProducer(wines);
   const search = useWineSearch(query, onSearchChange);
   const shownCount = groups.reduce(
@@ -125,6 +141,11 @@ export function WineSection({
         <p role="alert" className="text-danger">
           Wines could not be loaded. Try searching again.
         </p>
+      ) : invalidCursor ? (
+        <InvalidWineCursor
+          href={pageHref(null)}
+          onClick={() => setFocusCursor('')}
+        />
       ) : groups.length === 0 ? (
         activeQuery || activeProducer ? (
           <NoWinesMatch
@@ -138,11 +159,16 @@ export function WineSection({
         )
       ) : (
         <div
+          key={cursor}
+          ref={focusCursor === cursor ? focusAtStart : undefined}
+          tabIndex={-1}
           aria-busy={isSearching}
-          className={`flex flex-col gap-5 ${isSearching ? 'opacity-60' : ''}`}
+          className={`flex flex-col gap-5 focus:outline-none ${isSearching ? 'opacity-60' : ''}`}
         >
           <p className="text-sm text-muted">
-            {isSearching ? 'Updating wines…' : `Showing 1–${shownCount}`}
+            {isSearching
+              ? 'Updating wines…'
+              : `Showing ${shownCount} ${shownCount === 1 ? 'wine' : 'wines'}`}
           </p>
           {groups.map((group) => (
             <ProducerGroupCard
@@ -155,6 +181,12 @@ export function WineSection({
               onQuantityChange={onQuantityChange}
             />
           ))}
+          <WinesPager
+            nextCursor={nextCursor}
+            hasCursor={cursor !== ''}
+            pageHref={pageHref}
+            onNavigate={setFocusCursor}
+          />
         </div>
       )}
     </section>

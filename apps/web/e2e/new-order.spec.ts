@@ -138,7 +138,7 @@ test('searching wines keeps the draft, and the search survives a reload', async 
   await search.fill('riesling');
   await expect(page).toHaveURL(/q=riesling/);
   await expect(search).toBeFocused();
-  await expect(page.getByText('Showing 1–2')).toBeVisible();
+  await expect(page.getByText('Showing 2 wines')).toBeVisible();
   await expect(page.locator(`#quantity-${wineIds.inStock}`)).toHaveCount(0);
   await expect(panel).toContainText('Rosso del Colle');
 
@@ -154,7 +154,7 @@ test('searching wines keeps the draft, and the search survives a reload', async 
 
   await page.reload();
   await expect(search).toHaveValue('riesling');
-  await expect(page.getByText('Showing 1–2')).toBeVisible();
+  await expect(page.getByText('Showing 2 wines')).toBeVisible();
 
   await search.fill('zzzzz');
   await expect(page.getByText(/No wines match/)).toBeVisible();

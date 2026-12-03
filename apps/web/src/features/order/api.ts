@@ -11,6 +11,7 @@ import {
   winePageSchema,
   wineListSchema,
   type OrderRequestInput,
+  type Wine,
 } from '@vintner/contracts';
 import { ApiError, apiFetch, apiRequest } from '@/lib/api';
 import type { SaveResult } from './saveResult';
@@ -38,16 +39,37 @@ export async function getCustomer(id: string) {
   }
 }
 
-// First page of 50 only. `q` (3+ characters) matches name and SKU; `producer` is exact.
+export type WinesResult =
+  | { status: 'ok'; wines: Wine[]; nextCursor: string | null }
+  | { status: 'invalid-cursor' };
+
+// One page of 50. `q` (3+ characters) matches name and SKU; `producer` is exact.
 export async function getWines({
   q,
   producer,
-}: { q?: string; producer?: string } = {}) {
+  cursor,
+}: {
+  q?: string;
+  producer?: string;
+  cursor?: string;
+} = {}): Promise<WinesResult> {
   const params = new URLSearchParams({ limit: '50' });
   if (q) params.set('q', q);
   if (producer) params.set('producer', producer);
-  const { items } = await apiFetch(`/wines?${params}`, winePageSchema);
-  return items;
+  if (cursor) params.set('cursor', cursor);
+  try {
+    const { items, nextCursor } = await apiFetch(
+      `/wines?${params}`,
+      winePageSchema,
+    );
+    return { status: 'ok', wines: items, nextCursor };
+  } catch (error) {
+    // q is checked before sending, so with a cursor a 400 means a bad or unknown cursor.
+    if (cursor && error instanceof ApiError && error.status === 400) {
+      return { status: 'invalid-cursor' };
+    }
+    throw error;
+  }
 }
 
 // Every producer name, for the "Show" select.

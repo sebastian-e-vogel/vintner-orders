@@ -29,6 +29,10 @@ type NewOrderDraftProps = {
   // The caller from ?customer=, or null when none or unknown.
   customer: Customer | null;
   wines: Wine[];
+  // The cursor for the next page, or null on the last page.
+  nextCursor?: string | null;
+  // True when the ?cursor= is bad or expired.
+  invalidCursor?: boolean;
   // The ?q= as typed, shown in the search input.
   query: string;
   // The producer names from the API, or null when that list failed.
@@ -57,6 +61,8 @@ type SaveFlow = {
 export function NewOrderDraft({
   customer,
   wines,
+  nextCursor = null,
+  invalidCursor = false,
   producers,
   producer,
   query,
@@ -139,6 +145,7 @@ export function NewOrderDraft({
       router.replace(
         urlWith(searchParams, {
           q: nextQuery,
+          cursor: null,
           customer: chosenCustomer?.id ?? null,
         }),
         { scroll: false },
@@ -276,6 +283,7 @@ export function NewOrderDraft({
       router.replace(
         urlWith(searchParams, {
           producer: next || null,
+          cursor: null,
           customer: chosenCustomer?.id ?? null,
         }),
         { scroll: false },
@@ -392,6 +400,15 @@ export function NewOrderDraft({
           <LockGroup isLocked={isLocked}>
             <WineSection
               wines={wines}
+              cursor={searchParams.get('cursor') ?? ''}
+              nextCursor={nextCursor}
+              invalidCursor={invalidCursor}
+              pageHref={(cursor) =>
+                urlWith(searchParams, {
+                  cursor,
+                  customer: chosenCustomer?.id ?? null,
+                })
+              }
               lines={quantityTexts}
               policy={policy}
               lastTimeQuantities={lastTimeQuantities}

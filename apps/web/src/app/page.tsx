@@ -22,6 +22,7 @@ export default async function Home({ searchParams }: HomeProps) {
     customer: customerParam,
     q: qParam,
     producer: producerParam,
+    cursor: cursorParam,
   } = await searchParams;
   // A repeated ?q= is treated as no search. One shorter than 3 characters is
   // kept for the input but not sent, since the API would answer 400.
@@ -32,10 +33,11 @@ export default async function Home({ searchParams }: HomeProps) {
     typeof producerParam === 'string' && producerParam !== ''
       ? producerParam
       : undefined;
-  const [{ policy }, wines, producers, recentWines] = await Promise.all([
+  const cursor = Array.isArray(cursorParam) ? cursorParam[0] : cursorParam;
+  const [{ policy }, result, producers, recentWines] = await Promise.all([
     getInventoryPolicy(),
     // null when the wines fail, so the draft and the search input stay on screen.
-    getWines({ q: validQuery(query), producer }).catch(() => null),
+    getWines({ q: validQuery(query), producer, cursor }).catch(() => null),
     // null when the list fails: the select then shows only what the URL holds.
     getProducers().catch(() => null),
     getRecentWines(),
@@ -54,11 +56,13 @@ export default async function Home({ searchParams }: HomeProps) {
       </p>
       <NewOrderDraft
         customer={customer}
-        wines={wines ?? []}
+        wines={result?.status === 'ok' ? result.wines : []}
+        nextCursor={result?.status === 'ok' ? result.nextCursor : null}
+        invalidCursor={result?.status === 'invalid-cursor'}
         producers={producers}
         producer={producer ?? ''}
         query={query}
-        winesFailed={wines === null}
+        winesFailed={result === null}
         recentWines={recentWines}
         policy={policy}
         lastTime={lastTime}

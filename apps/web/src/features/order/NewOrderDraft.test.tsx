@@ -522,11 +522,13 @@ describe('NewOrderDraft search', () => {
     wines?: typeof winesFixture;
     query?: string;
     producer?: string;
+    nextCursor?: string | null;
   }) {
     const view = render(
       <NewOrderDraft
         customer={props.customer ?? null}
         wines={props.wines ?? winesFixture}
+        nextCursor={props.nextCursor}
         producers={producersFixture}
         producer={props.producer ?? ''}
         query={props.query ?? ''}
@@ -651,6 +653,40 @@ describe('NewOrderDraft search', () => {
     expect(replace).toHaveBeenCalledExactlyOnceWith(
       `/?customer=${harbour.id}&q=pinot&producer=Domaine+Aubert`,
       { scroll: false },
+    );
+  });
+
+  it('drops the cursor when the producer changes', async () => {
+    currentSearch = 'cursor=w9&producer=Bellerive';
+    const { user } = renderSearch({ producer: 'Bellerive' });
+    await user.selectOptions(screen.getByLabelText('Show'), 'Domaine Aubert');
+    expect(replace).toHaveBeenCalledExactlyOnceWith(
+      '/?producer=Domaine+Aubert',
+      { scroll: false },
+    );
+  });
+
+  it('drops the cursor when the search changes', async () => {
+    currentSearch = 'cursor=w9';
+    const { user } = renderSearch({});
+    await user.type(search(), 'pinot');
+    await waitFor(() =>
+      expect(replace).toHaveBeenCalledExactlyOnceWith('/?q=pinot', {
+        scroll: false,
+      }),
+    );
+  });
+
+  it('builds the page links from the URL, keeping q, producer and the customer', () => {
+    currentSearch = `customer=${harbour.id}&q=pinot&cursor=w1`;
+    renderSearch({ customer: harbour, query: 'pinot', nextCursor: 'w2' });
+    expect(screen.getByRole('link', { name: 'Next 50' })).toHaveAttribute(
+      'href',
+      `/?customer=${harbour.id}&q=pinot&cursor=w2`,
+    );
+    expect(screen.getByRole('link', { name: 'Back to first' })).toHaveAttribute(
+      'href',
+      `/?customer=${harbour.id}&q=pinot`,
     );
   });
 
