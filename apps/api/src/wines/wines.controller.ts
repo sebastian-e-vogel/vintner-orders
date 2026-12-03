@@ -1,10 +1,13 @@
-import { Controller, Get } from '@nestjs/common';
+import { Controller, Get, Query } from '@nestjs/common';
 import { ApiOperation, ApiResponse } from '@nestjs/swagger';
 import {
   producerListSchema,
-  wineListSchema,
+  saveOrderRequestInvalidSchema,
+  winePageSchema,
+  winesQuerySchema,
   type ProducerList,
-  type Wine,
+  type WinePage,
+  type WinesQuery,
 } from '@vintner/contracts';
 import { WinesService } from './wines.service.js';
 
@@ -13,14 +16,23 @@ export class WinesController {
   constructor(private readonly wines: WinesService) {}
 
   @Get()
-  @ApiOperation({ summary: 'List the wine catalog with available stock' })
+  @ApiOperation({
+    summary: 'Search and browse wines, ordered by producer, name, vintage',
+  })
   @ApiResponse({
     status: 200,
-    description: 'Wines',
-    standardSchema: wineListSchema,
+    description: 'One page; `nextCursor` is null on the last page',
+    standardSchema: winePageSchema,
   })
-  list(): Promise<Wine[]> {
-    return this.wines.list();
+  @ApiResponse({
+    status: 400,
+    description: 'Invalid `q`, `producer`, `sku`, `limit` or `cursor`',
+    standardSchema: saveOrderRequestInvalidSchema,
+  })
+  list(
+    @Query({ schema: winesQuerySchema }) query: WinesQuery,
+  ): Promise<WinePage> {
+    return this.wines.list(query);
   }
 
   @Get('producers')

@@ -97,9 +97,13 @@ export function setup() {
 
   // Saving a request never lowers stock, so a wine with 50 or more units
   // always passes the strict check for the 1 to 5 units used below.
-  const wines = get('/wines')
-    .json()
-    .filter((w) => w.available >= 50);
+  const wines = [];
+  for (let cursor = ''; wines.length < 2000;) {
+    const page = get(`/wines?limit=100${cursor}`).json();
+    wines.push(...page.items.filter((w) => w.available >= 50));
+    if (!page.nextCursor) break;
+    cursor = `&cursor=${page.nextCursor}`;
+  }
   if (wines.length < 100)
     throw new Error('Too few wines with stock; is this the perf database?');
   return {

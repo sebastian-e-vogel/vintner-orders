@@ -1,10 +1,12 @@
+import { randomUUID } from 'node:crypto';
 import { Test } from '@nestjs/testing';
 import { INestApplication } from '@nestjs/common';
 import { getDataSourceToken } from '@nestjs/typeorm';
 import {
   customerListSchema,
   producerListSchema,
-  wineListSchema,
+  winePageSchema,
+  type WinePage,
 } from '@vintner/contracts';
 import request from 'supertest';
 import { App } from 'supertest/types.js';
@@ -46,52 +48,245 @@ describe('Wine and customer lists (e2e)', () => {
   });
 
   describe('GET /wines', () => {
-    it('returns an empty list when there are no wines', async () => {
-      await request(app.getHttpServer()).get('/wines').expect(200).expect([]);
-    });
+    const get = (query = '') =>
+      request(app.getHttpServer()).get(`/wines${query}`);
+    const skus = (body: { items: { sku: string }[] }) =>
+      body.items.map((w) => w.sku);
 
-    it('sorts by name, vintage (non-vintage last), size, then sku', async () => {
-      await dataSource
-        .getRepository(Wine)
-        .save([
-          wine({ sku: 'f', name: 'Chianti', vintage: null }),
-          wine({ sku: 'e', name: 'Barolo', vintage: 2021 }),
-          wine({ sku: 'd', name: 'Barolo', vintage: null }),
-          wine({ sku: 'c', name: 'Barolo', vintage: 2019, sizeMl: 750 }),
-          wine({ sku: 'b', name: 'Barolo', vintage: 2019, sizeMl: 1500 }),
-          wine({ sku: 'a', name: 'Barolo', vintage: 2019, sizeMl: 1500 }),
-        ]);
-
-      const res = await request(app.getHttpServer()).get('/wines').expect(200);
-
-      expect(res.body.map((w: { sku: string }) => w.sku)).toEqual([
-        'c',
-        'a',
-        'b',
-        'e',
-        'd',
-        'f',
-      ]);
+    it('returns an empty page when there are no wines', async () => {
+      await get().expect(200).expect({ items: [], nextCursor: null });
     });
 
     it('returns exactly the contract shape', async () => {
       await dataSource.getRepository(Wine).save(wine({ vintage: null }));
 
-      const res = await request(app.getHttpServer()).get('/wines').expect(200);
+      const res = await get().expect(200);
 
-      expect(res.body).toEqual([
-        {
-          id: expect.any(String),
-          name: 'Barolo',
-          producer: 'Conterno',
+      expect(res.body).toEqual({
+        items: [
+          {
+            id: expect.any(String),
+            name: 'Barolo',
+            producer: 'Conterno',
+            vintage: null,
+            region: 'Barolo',
+            sizeMl: 750,
+            sku: 'SKU-1',
+            available: 10,
+          },
+        ],
+        nextCursor: null,
+      });
+      expect(winePageSchema.safeParse(res.body).success).toBe(true);
+    });
+
+    // Ties on producer and name, and several non-vintage wines.
+    const seedOrdered = async () => {
+      await dataSource.getRepository(Wine).save([
+        wine({
+          sku: 'a1',
+          producer: 'Aubert',
+          name: 'Chardonnay',
+          vintage: 2020,
+        }),
+        wine({
+          sku: 'a2',
+          producer: 'Aubert',
+          name: 'Chardonnay',
+          vintage: 2018,
+        }),
+        wine({
+          sku: 'a3',
+          producer: 'Aubert',
+          name: 'Chardonnay',
           vintage: null,
-          region: 'Barolo',
-          sizeMl: 750,
-          sku: 'SKU-1',
-          available: 10,
-        },
+        }),
+        wine({
+          sku: 'a4',
+          producer: 'Aubert',
+          name: 'Chardonnay',
+          vintage: null,
+        }),
+        wine({
+          sku: 'a5',
+          producer: 'Aubert',
+          name: 'Chardonnay',
+          vintage: 2018,
+        }),
+        wine({ sku: 'a6', producer: 'Aubert', name: 'Pinot', vintage: null }),
+        wine({
+          sku: 'b1',
+          producer: 'Bollinger',
+          name: 'Brut',
+          vintage: null,
+        }),
+        wine({
+          sku: 'b2',
+          producer: 'Bollinger',
+          name: 'Brut',
+          vintage: 2012,
+        }),
       ]);
-      expect(wineListSchema.safeParse(res.body).success).toBe(true);
+      const rows = await dataSource
+        .getRepository(Wine)
+        .createQueryBuilder('wine')
+        .orderBy('wine.producer', 'ASC')
+        .addOrderBy('wine.name', 'ASC')
+        .addOrderBy('wine.vintage', 'ASC', 'NULLS LAST')
+        .addOrderBy('wine.id', 'ASC')
+        .getMany();
+      return rows.map((w) => w.sku);
+    };
+
+    it('orders by producer, name, vintage (non-vintage last), then id', async () => {
+      const expected = await seedOrdered();
+      const res = await get().expect(200);
+      expect(skus(res.body)).toEqual(expected);
+      expect(skus(res.body).slice(0, 2).sort()).toEqual(['a2', 'a5']);
+      expect(skus(res.body).slice(2)[0]).toBe('a1');
+      expect(skus(res.body).slice(3, 5).sort()).toEqual(['a3', 'a4']);
+    });
+
+    it.each([1, 2, 3, 8])(
+      'walks every page once with limit=%i, across ties and null vintages',
+      async (limit) => {
+        const expected = await seedOrdered();
+        const walked: string[] = [];
+        let cursor: string | null = null;
+        for (let pages = 0; pages < 10; pages++) {
+          const res: { body: WinePage } = await get(
+            `?limit=${limit}${cursor ? `&cursor=${cursor}` : ''}`,
+          ).expect(200);
+          walked.push(...skus(res.body));
+          cursor = res.body.nextCursor;
+          if (!cursor) break;
+        }
+        expect(walked).toEqual(expected);
+      },
+    );
+
+    it('returns nextCursor null when the page is exactly full and last', async () => {
+      await dataSource
+        .getRepository(Wine)
+        .save([wine({ sku: 'a' }), wine({ sku: 'b' })]);
+      const res = await get('?limit=2').expect(200);
+      expect(res.body.items).toHaveLength(2);
+      expect(res.body.nextCursor).toBeNull();
+    });
+
+    it('matches q on name regardless of case and accents', async () => {
+      await dataSource
+        .getRepository(Wine)
+        .save([
+          wine({ sku: 'a', name: 'Rosé de Provence' }),
+          wine({ sku: 'b' }),
+        ]);
+      expect(skus((await get('?q=rose').expect(200)).body)).toEqual(['a']);
+      expect(skus((await get('?q=ROSÉ%20DE').expect(200)).body)).toEqual(['a']);
+    });
+
+    it('matches q on a sku fragment, ignoring case', async () => {
+      await dataSource
+        .getRepository(Wine)
+        .save([wine({ sku: 'AUB-PN-21' }), wine({ sku: 'XYZ-1' })]);
+      expect(skus((await get('?q=pn-21').expect(200)).body)).toEqual([
+        'AUB-PN-21',
+      ]);
+    });
+
+    it('does not match q on producer or region', async () => {
+      await dataSource.getRepository(Wine).save(
+        wine({
+          producer: 'Zanzibar Estate',
+          region: 'Quuxland',
+          name: 'Plain',
+        }),
+      );
+      await get('?q=zanzibar')
+        .expect(200)
+        .expect({ items: [], nextCursor: null });
+      await get('?q=quuxland')
+        .expect(200)
+        .expect({ items: [], nextCursor: null });
+    });
+
+    it('treats % and _ in q literally', async () => {
+      await dataSource
+        .getRepository(Wine)
+        .save([
+          wine({ sku: 'a', name: 'Brut 100%' }),
+          wine({ sku: 'b', name: 'Brut 1000' }),
+        ]);
+      expect(skus((await get('?q=100%25').expect(200)).body)).toEqual(['a']);
+      await get('?q=t_1').expect(200).expect({ items: [], nextCursor: null });
+    });
+
+    it('filters producer and sku exactly and combines them with q (AND)', async () => {
+      await dataSource
+        .getRepository(Wine)
+        .save([
+          wine({ sku: 'a', producer: 'Aubert', name: 'Chardonnay' }),
+          wine({ sku: 'b', producer: 'Aubert', name: 'Pinot' }),
+          wine({ sku: 'c', producer: 'Bollinger', name: 'Chardonnay' }),
+        ]);
+      expect(skus((await get('?producer=Aubert').expect(200)).body)).toEqual([
+        'a',
+        'b',
+      ]);
+      expect(skus((await get('?producer=aubert').expect(200)).body)).toEqual(
+        [],
+      );
+      expect(skus((await get('?sku=c').expect(200)).body)).toEqual(['c']);
+      expect(skus((await get('?sku=zz').expect(200)).body)).toEqual([]);
+      expect(
+        skus((await get('?producer=Aubert&q=chard').expect(200)).body),
+      ).toEqual(['a']);
+      await get('?producer=Aubert&sku=c')
+        .expect(200)
+        .expect({ items: [], nextCursor: null });
+    });
+
+    it('pages within a filtered search', async () => {
+      await dataSource
+        .getRepository(Wine)
+        .save([
+          wine({ sku: 'a', name: 'Rosé 1', vintage: 2020 }),
+          wine({ sku: 'b', name: 'Rosé 1', vintage: null }),
+          wine({ sku: 'c', name: 'Rosé 2' }),
+          wine({ sku: 'd', name: 'Other' }),
+        ]);
+      const first = await get('?q=rose&limit=2').expect(200);
+      expect(skus(first.body)).toEqual(['a', 'b']);
+      const second = await get(
+        `?q=rose&limit=2&cursor=${first.body.nextCursor}`,
+      ).expect(200);
+      expect(skus(second.body)).toEqual(['c']);
+      expect(second.body.nextCursor).toBeNull();
+    });
+
+    it.each([
+      'q=ro',
+      'q=',
+      'q=%20%20ro%20',
+      'q=abc&q=def',
+      'producer=',
+      'sku=',
+      'limit=0',
+      'limit=101',
+      'limit=abc',
+      'limit=1.5',
+      'cursor=not-a-uuid',
+    ])('rejects %s with 400', async (query) => {
+      const res = await get(`?${query}`).expect(400);
+      expect(res.body.reason).toBe('invalid_request');
+    });
+
+    it('rejects an unknown cursor with 400', async () => {
+      const res = await get(`?cursor=${randomUUID()}`).expect(400);
+      expect(res.body).toEqual({
+        reason: 'invalid_request',
+        fieldErrors: { cursor: 'Unknown cursor' },
+      });
     });
   });
 

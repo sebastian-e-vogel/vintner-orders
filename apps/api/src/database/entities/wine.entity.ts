@@ -1,6 +1,12 @@
-import { Check, Column, Entity, PrimaryGeneratedColumn } from 'typeorm';
+import { Check, Column, Entity, Index, PrimaryGeneratedColumn } from 'typeorm';
 
 @Entity()
+@Index('IDX_wine_producer_name_vintage_id', [
+  'producer',
+  'name',
+  'vintage',
+  'id',
+])
 @Check('CHK_wine_available_non_negative', '"available" >= 0')
 @Check('CHK_wine_size_ml_positive', '"size_ml" > 0')
 export class Wine {

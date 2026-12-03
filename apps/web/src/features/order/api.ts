@@ -6,6 +6,7 @@ import {
   saveOrderRequestInvalidSchema,
   saveOrderRequestRejectedSchema,
   saveOrderRequestResponseSchema,
+  winePageSchema,
   wineListSchema,
   type OrderRequestInput,
 } from '@vintner/contracts';
@@ -17,8 +18,10 @@ export function getCustomers() {
   return apiFetch('/customers?limit=50', customerListSchema);
 }
 
-export function getWines() {
-  return apiFetch('/wines', wineListSchema);
+export async function getWines() {
+  // First page only until the search UI lands.
+  const { items } = await apiFetch('/wines?limit=100', winePageSchema);
+  return items;
 }
 
 // Most recent first.

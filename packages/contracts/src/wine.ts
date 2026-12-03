@@ -13,6 +13,22 @@ export const wineSchema = z.object({
 });
 export type Wine = z.infer<typeof wineSchema>;
 
+// `q` matches name and SKU. The cursor is the id of the last wine on the page.
+export const winesQuerySchema = z.object({
+  q: z.string().trim().min(3).optional(),
+  producer: z.string().min(1).optional(),
+  sku: z.string().min(1).optional(),
+  cursor: z.uuid().optional(),
+  limit: z.coerce.number().int().min(1).max(100).default(50),
+});
+export type WinesQuery = z.infer<typeof winesQuerySchema>;
+
+export const winePageSchema = z.object({
+  items: z.array(wineSchema),
+  nextCursor: z.uuid().nullable(),
+});
+export type WinePage = z.infer<typeof winePageSchema>;
+
 export const wineListSchema = z.array(wineSchema);
 
 export const producerListSchema = z.array(z.string());
