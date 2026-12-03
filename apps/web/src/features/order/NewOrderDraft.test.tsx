@@ -2,7 +2,7 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Customer, LastTime } from '@vintner/contracts';
-import { customersFixture, winesFixture } from './testData';
+import { customersFixture, producersFixture, winesFixture } from './testData';
 import type { InventoryPolicy } from '@/lib/inventoryPolicy';
 import { NewOrderDraft } from './NewOrderDraft';
 
@@ -84,6 +84,8 @@ function renderCaller(customerId = '', policy: InventoryPolicy = 'strict') {
     <NewOrderDraft
       customer={customerOf(customerId)}
       wines={winesFixture}
+      producers={producersFixture}
+      producer=""
       query=""
       winesFailed={false}
       recentWines={[]}
@@ -96,6 +98,8 @@ function renderCaller(customerId = '', policy: InventoryPolicy = 'strict') {
       <NewOrderDraft
         customer={customerOf(id)}
         wines={winesFixture}
+        producers={producersFixture}
+        producer=""
         query=""
         winesFailed={false}
         recentWines={[]}
@@ -343,6 +347,8 @@ describe('NewOrderDraft recent wines', () => {
       <NewOrderDraft
         customer={null}
         wines={winesFixture}
+        producers={producersFixture}
+        producer=""
         query=""
         winesFailed={false}
         recentWines={[brunello]}
@@ -411,40 +417,6 @@ describe('NewOrderDraft recent wines', () => {
     expect(row).toHaveClass('animate-row-highlight-b');
   });
 
-  it('resets the producer filter when the picked wine is hidden, then focuses it', async () => {
-    const user = renderRecent();
-    await user.selectOptions(screen.getByLabelText('Show'), 'Domaine Aubert');
-    expect(
-      screen.queryByRole('textbox', { name: /Quantity for Bellerive/ }),
-    ).not.toBeInTheDocument();
-    await user.click(
-      screen.getByRole('button', { name: /^Enter quantity for/ }),
-    );
-    expect(screen.getByLabelText('Show')).toHaveValue('');
-    expect(
-      qty(/Quantity for Bellerive Brunello di Montalcino 2020/),
-    ).toHaveFocus();
-  });
-
-  it('keeps the filter when the picked wine is visible', async () => {
-    const user = renderRecent();
-    await user.selectOptions(screen.getByLabelText('Show'), brunello.producer);
-    await user.click(
-      screen.getByRole('button', { name: /^Enter quantity for/ }),
-    );
-    expect(screen.getByLabelText('Show')).toHaveValue(brunello.producer);
-  });
-
-  it('does not replay an old move when the filter changes later', async () => {
-    const user = renderRecent();
-    await user.click(
-      screen.getByRole('button', { name: /^Enter quantity for/ }),
-    );
-    await user.selectOptions(screen.getByLabelText('Show'), 'Domaine Aubert');
-    await user.selectOptions(screen.getByLabelText('Show'), '');
-    expect(screen.getByLabelText('Show')).toHaveFocus();
-  });
-
   it('instant scroll under reduced motion', async () => {
     matchMedia.mockReturnValueOnce({ matches: true });
     const user = renderRecent();
@@ -463,6 +435,8 @@ describe('NewOrderDraft recent wines', () => {
       <NewOrderDraft
         customer={null}
         wines={winesFixture}
+        producers={producersFixture}
+        producer=""
         query=""
         winesFailed={false}
         recentWines={[outOfStock]}
@@ -514,16 +488,14 @@ describe('NewOrderDraft request panel', () => {
     ).not.toBeInTheDocument();
   });
 
-  it('a panel line focuses its wine, resets a hiding filter and leaves the URL alone', async () => {
+  it('a panel line focuses its wine and leaves the URL alone', async () => {
     const { user } = renderCaller(bellavista.id);
     await user.click(
       screen.getByRole('button', { name: /^Add .*Brunello.*2020/ }),
     );
-    await user.selectOptions(screen.getByLabelText('Show'), 'Domaine Aubert');
     await user.click(
       within(panel()).getByRole('button', { name: /Brunello.*Go to its row/ }),
     );
-    expect(screen.getByLabelText('Show')).toHaveValue('');
     expect(
       qty(/Quantity for Bellerive Brunello di Montalcino 2020/),
     ).toHaveFocus();
@@ -549,11 +521,14 @@ describe('NewOrderDraft search', () => {
     customer?: Customer;
     wines?: typeof winesFixture;
     query?: string;
+    producer?: string;
   }) {
     const view = render(
       <NewOrderDraft
         customer={props.customer ?? null}
         wines={props.wines ?? winesFixture}
+        producers={producersFixture}
+        producer={props.producer ?? ''}
         query={props.query ?? ''}
         winesFailed={false}
         recentWines={[brunello]}
@@ -606,6 +581,8 @@ describe('NewOrderDraft search', () => {
       <NewOrderDraft
         customer={harbour}
         wines={winesFixture}
+        producers={producersFixture}
+        producer=""
         query=""
         winesFailed={false}
         recentWines={[brunello]}
@@ -643,6 +620,8 @@ describe('NewOrderDraft search', () => {
       <NewOrderDraft
         customer={null}
         wines={others}
+        producers={producersFixture}
+        producer=""
         query="riesling"
         winesFailed={false}
         recentWines={[brunello]}
@@ -662,6 +641,94 @@ describe('NewOrderDraft search', () => {
       screen.getByRole('button', { name: new RegExp(brunello.name) }),
     );
     expect(catalogStatus()).toHaveTextContent(/not in the wines shown/);
+    expect(scrollIntoView).not.toHaveBeenCalled();
+  });
+
+  it('puts the picked producer in the URL, keeping the other params', async () => {
+    currentSearch = `customer=${harbour.id}&q=pinot`;
+    const { user } = renderSearch({ customer: harbour, query: 'pinot' });
+    await user.selectOptions(screen.getByLabelText('Show'), 'Domaine Aubert');
+    expect(replace).toHaveBeenCalledExactlyOnceWith(
+      `/?customer=${harbour.id}&q=pinot&producer=Domaine+Aubert`,
+      { scroll: false },
+    );
+  });
+
+  it('removes producer for All producers', async () => {
+    currentSearch = 'producer=Bellerive';
+    const { user } = renderSearch({ producer: 'Bellerive' });
+    expect(screen.getByLabelText('Show')).toHaveValue('Bellerive');
+    await user.selectOptions(screen.getByLabelText('Show'), '');
+    expect(replace).toHaveBeenCalledExactlyOnceWith('/', { scroll: false });
+  });
+
+  it('keeps the draft lines and notes when the producer changes', async () => {
+    const { user, view } = renderSearch({});
+    await user.type(screen.getByLabelText(/Note for the reviewer/), 'Gift');
+    await user.type(
+      screen.getByRole('textbox', {
+        name: /Quantity for Bellerive Brunello di Montalcino 2020, 750 ml/,
+      }),
+      '6',
+    );
+    view.rerender(
+      <NewOrderDraft
+        customer={null}
+        wines={others}
+        producers={producersFixture}
+        producer="Domaine Aubert"
+        query=""
+        winesFailed={false}
+        recentWines={[brunello]}
+        policy="strict"
+        lastTime={null}
+      />,
+    );
+    expect(screen.getByLabelText('Show')).toHaveValue('Domaine Aubert');
+    expect(
+      screen.getByRole('complementary', { name: 'This request' }),
+    ).toHaveTextContent('Brunello');
+    expect(screen.getByLabelText(/Note for the reviewer/)).toHaveValue('Gift');
+  });
+
+  it('does not replay an old move when the producer changes later', async () => {
+    const { user, view } = renderSearch({});
+    const rerender = (wines: typeof winesFixture, producer: string) =>
+      view.rerender(
+        <NewOrderDraft
+          customer={null}
+          wines={wines}
+          producers={producersFixture}
+          producer={producer}
+          query=""
+          winesFailed={false}
+          recentWines={[brunello]}
+          policy="strict"
+          lastTime={null}
+        />,
+      );
+    await user.click(
+      screen.getByRole('button', { name: /^Enter quantity for/ }),
+    );
+    await user.selectOptions(screen.getByLabelText('Show'), 'Domaine Aubert');
+    rerender(others, 'Domaine Aubert');
+    rerender(winesFixture, '');
+    expect(
+      screen.getByRole('textbox', {
+        name: /Quantity for Bellerive Brunello di Montalcino 2020, 750 ml/,
+      }),
+    ).not.toHaveFocus();
+  });
+
+  it('says a recent wine hidden by the producer is not shown and suggests all producers', async () => {
+    const { user } = renderSearch({
+      wines: others,
+      producer: 'Domaine Aubert',
+    });
+    await user.click(
+      screen.getByRole('button', { name: new RegExp(brunello.name) }),
+    );
+    expect(catalogStatus()).toHaveTextContent(/Show all producers or search/);
     expect(scrollIntoView).not.toHaveBeenCalled();
   });
 });

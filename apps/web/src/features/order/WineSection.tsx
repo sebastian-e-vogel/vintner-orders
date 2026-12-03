@@ -3,11 +3,7 @@
 import { Field } from '@/components/ui/Field';
 import { Select } from '@/components/ui/Select';
 import type { InventoryPolicy } from '@/lib/inventoryPolicy';
-import {
-  allProducers,
-  groupByProducer,
-  producerOptions,
-} from './groupByProducer';
+import { groupByProducer } from './groupByProducer';
 import type { GoTo } from './goTo';
 import { NoWinesMatch } from './NoWinesMatch';
 import { ProducerGroupCard } from './ProducerGroupCard';
@@ -15,6 +11,8 @@ import { validQuery } from './searchQuery';
 import { useWineSearch } from './useWineSearch';
 import { WineSearch } from './WineSearch';
 import type { Wine } from '@vintner/contracts';
+
+export const allProducers = '';
 
 type WineSectionProps = {
   wines: Wine[];
@@ -28,6 +26,9 @@ type WineSectionProps = {
   isSearching: boolean;
   // True when the wines could not be loaded.
   hasError: boolean;
+  // The producer names from the API, or null when that list could not be loaded.
+  producers: string[] | null;
+  // The ?producer= from the URL, or allProducers.
   producer: string;
   producerRef?: React.Ref<HTMLSelectElement>;
   goTo?: GoTo;
@@ -46,6 +47,7 @@ export function WineSection({
   query,
   isSearching,
   hasError,
+  producers,
   producer,
   producerRef,
   goTo,
@@ -53,7 +55,7 @@ export function WineSection({
   onProducerChange,
   onQuantityChange,
 }: WineSectionProps) {
-  const groups = groupByProducer(wines, producer);
+  const groups = groupByProducer(wines);
   const search = useWineSearch(query, onSearchChange);
   const shownCount = groups.reduce(
     (total, group) =>
@@ -61,6 +63,12 @@ export function WineSection({
     0,
   );
   const activeQuery = validQuery(query);
+  const activeProducer = producer === allProducers ? undefined : producer;
+  // A producer from the URL that is not in the list stays selectable as it is.
+  const producerNames =
+    activeProducer && !producers?.includes(activeProducer)
+      ? [activeProducer, ...(producers ?? [])]
+      : (producers ?? []);
 
   return (
     <section
@@ -96,7 +104,7 @@ export function WineSection({
               onChange={(event) => onProducerChange(event.target.value)}
             >
               <option value={allProducers}>All producers</option>
-              {producerOptions(wines).map((name) => (
+              {producerNames.map((name) => (
                 <option key={name} value={name}>
                   {name}
                 </option>
@@ -104,6 +112,11 @@ export function WineSection({
             </Select>
           )}
         </Field>
+        {producers === null && (
+          <p className="mt-1 text-sm text-muted">
+            The producer list could not be loaded.
+          </p>
+        )}
       </div>
       <p role="status" className="text-sm">
         {statusMessage}
@@ -113,8 +126,13 @@ export function WineSection({
           Wines could not be loaded. Try searching again.
         </p>
       ) : groups.length === 0 ? (
-        activeQuery ? (
-          <NoWinesMatch query={activeQuery} onClear={search.clear} />
+        activeQuery || activeProducer ? (
+          <NoWinesMatch
+            query={activeQuery}
+            producer={activeProducer}
+            onClearSearch={search.clear}
+            onClearProducer={() => onProducerChange(allProducers)}
+          />
         ) : (
           <p className="text-muted">No wines to show.</p>
         )

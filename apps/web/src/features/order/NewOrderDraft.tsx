@@ -19,7 +19,6 @@ import { LastTimeCard } from './LastTimeCard';
 import { RecentWines } from './RecentWines';
 import { RequestPanel } from './RequestPanel';
 import { buildRequestLines, type DraftLine } from './requestLines';
-import { allProducers } from './groupByProducer';
 import { WineSection } from './WineSection';
 import type { Wine } from '@vintner/contracts';
 import { describeWine } from './wine';
@@ -32,6 +31,10 @@ type NewOrderDraftProps = {
   wines: Wine[];
   // The ?q= as typed, shown in the search input.
   query: string;
+  // The producer names from the API, or null when that list failed.
+  producers: string[] | null;
+  // The ?producer= as given, or '' for all producers.
+  producer: string;
   // True when the wines could not be loaded.
   winesFailed: boolean;
   recentWines: Wine[];
@@ -54,6 +57,8 @@ type SaveFlow = {
 export function NewOrderDraft({
   customer,
   wines,
+  producers,
+  producer,
   query,
   winesFailed,
   recentWines,
@@ -71,7 +76,6 @@ export function NewOrderDraft({
   const [phone, setPhone] = useState('');
   const [lines, setLines] = useState<Record<string, DraftLine>>({});
   const [addMessage, setAddMessage] = useState('');
-  const [producer, setProducer] = useState(allProducers);
   const [goTo, setGoTo] = useState<GoTo>();
   const [notes, setNotes] = useState('');
   // Counts review attempts: errors show from the first one, and each one refocuses the summary.
@@ -153,19 +157,16 @@ export function NewOrderDraft({
     ].find(({ id }) => id === wineId);
     // TODO(#102): jump to the off-page wine via ?sku=
     setAddMessage(
-      `${wine ? describeWine(wine) : 'This wine'} is not in the wines shown. Search for its name or SKU.`,
+      `${wine ? describeWine(wine) : 'This wine'} is not in the wines shown. ${producer ? 'Show all producers or search' : 'Search'} for its name or SKU.`,
     );
   }
 
   // Moves the rep to the first wine's quantity and highlights all of them. Focus is
-  // applied by the row once it renders, so a hidden wine first resets the filter.
+  // applied by the row once it renders. A wine that is not on the page is skipped.
   function goToWines(allIds: string[]) {
     const wineIds = allIds.filter(isOnPage);
     if (wineIds.length === 0) return;
-    const isHidden = wines.some(
-      (wine) => wineIds.includes(wine.id) && wine.producer !== producer,
-    );
-    if (producer !== allProducers && isHidden) setProducer(allProducers);
+    // TODO(#102): a wine hidden by the producer filter is skipped here; jump to it instead.
     setGoTo((previous) => ({
       wineId: wineIds[0],
       highlightIds: wineIds,
@@ -229,7 +230,6 @@ export function NewOrderDraft({
     setPhone('');
     setLines({});
     setNotes('');
-    setProducer(allProducers);
     setGoTo(undefined);
     setAddMessage('');
     setReviewAttempts(0);
@@ -270,9 +270,17 @@ export function NewOrderDraft({
   }
 
   function handleProducerChange(next: string) {
-    setProducer(next);
     // A later filter change must not replay the old move when rows remount.
     setGoTo(undefined);
+    startSearch(() => {
+      router.replace(
+        urlWith(searchParams, {
+          producer: next || null,
+          customer: chosenCustomer?.id ?? null,
+        }),
+        { scroll: false },
+      );
+    });
   }
 
   // Puts last-time wines in the request with an empty quantity, announces it in the
@@ -391,6 +399,7 @@ export function NewOrderDraft({
               query={query}
               isSearching={isSearching}
               hasError={winesFailed}
+              producers={producers}
               producer={producer}
               producerRef={producerRef}
               goTo={goTo}

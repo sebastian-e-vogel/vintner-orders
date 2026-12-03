@@ -206,6 +206,10 @@ export const winesFixture: Wine[] = [
 ];
 
 // "cus_lindqvist" has no order history (for the "last time" ticket).
+export const producersFixture = [
+  ...new Set(winesFixture.map(({ producer }) => producer)),
+].sort((a, b) => a.localeCompare(b));
+
 export const customersFixture: Customer[] = [
   {
     id: 'cus_bellavista',

@@ -7,6 +7,7 @@ import {
   saveOrderRequestInvalidSchema,
   saveOrderRequestRejectedSchema,
   saveOrderRequestResponseSchema,
+  producerListSchema,
   winePageSchema,
   wineListSchema,
   type OrderRequestInput,
@@ -37,12 +38,21 @@ export async function getCustomer(id: string) {
   }
 }
 
-// First page of 50 only, matching `q` (3+ characters) on name and SKU.
-export async function getWines({ q }: { q?: string } = {}) {
+// First page of 50 only. `q` (3+ characters) matches name and SKU; `producer` is exact.
+export async function getWines({
+  q,
+  producer,
+}: { q?: string; producer?: string } = {}) {
   const params = new URLSearchParams({ limit: '50' });
   if (q) params.set('q', q);
+  if (producer) params.set('producer', producer);
   const { items } = await apiFetch(`/wines?${params}`, winePageSchema);
   return items;
+}
+
+// Every producer name, for the "Show" select.
+export function getProducers() {
+  return apiFetch('/wines/producers', producerListSchema);
 }
 
 // Most recent first.

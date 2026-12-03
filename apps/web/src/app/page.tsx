@@ -5,6 +5,7 @@ import { NewOrderDraft } from '@/features/order/NewOrderDraft';
 import {
   getCustomer,
   getLastTime,
+  getProducers,
   getRecentWines,
   getWines,
 } from '@/features/order/api';
@@ -17,14 +18,26 @@ type HomeProps = {
 
 export default async function Home({ searchParams }: HomeProps) {
   await connection();
-  const { customer: customerParam, q: qParam } = await searchParams;
+  const {
+    customer: customerParam,
+    q: qParam,
+    producer: producerParam,
+  } = await searchParams;
   // A repeated ?q= is treated as no search. One shorter than 3 characters is
   // kept for the input but not sent, since the API would answer 400.
   const query = typeof qParam === 'string' ? qParam.trim() : '';
-  const [{ policy }, wines, recentWines] = await Promise.all([
+  // A repeated or empty ?producer= is treated as no producer. It is not trimmed:
+  // the API matches the name exactly, and an unknown one just finds no wines.
+  const producer =
+    typeof producerParam === 'string' && producerParam !== ''
+      ? producerParam
+      : undefined;
+  const [{ policy }, wines, producers, recentWines] = await Promise.all([
     getInventoryPolicy(),
     // null when the wines fail, so the draft and the search input stay on screen.
-    getWines({ q: validQuery(query) }).catch(() => null),
+    getWines({ q: validQuery(query), producer }).catch(() => null),
+    // null when the list fails: the select then shows only what the URL holds.
+    getProducers().catch(() => null),
     getRecentWines(),
   ]);
   // A repeated ?customer= is treated as no customer.
@@ -42,6 +55,8 @@ export default async function Home({ searchParams }: HomeProps) {
       <NewOrderDraft
         customer={customer}
         wines={wines ?? []}
+        producers={producers}
+        producer={producer ?? ''}
         query={query}
         winesFailed={wines === null}
         recentWines={recentWines}
