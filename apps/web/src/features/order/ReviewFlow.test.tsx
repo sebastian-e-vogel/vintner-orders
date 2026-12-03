@@ -40,8 +40,7 @@ function setup(
 ) {
   render(
     <NewOrderDraft
-      customers={customersFixture}
-      customerId={customerId}
+      customer={customersFixture.find(({ id }) => id === customerId) ?? null}
       wines={winesFixture}
       recentWines={[]}
       policy={policy}
@@ -404,8 +403,7 @@ describe('outcomes', () => {
   it('keeps a line whose wine left the wines prop in the panel, review and save input', async () => {
     const onSave = vi.fn<OnSave>().mockResolvedValue(saved);
     const props = {
-      customers: customersFixture,
-      customerId: bellavista.id,
+      customer: bellavista,
       recentWines: [],
       policy: 'strict' as InventoryPolicy,
       lastTime: null,

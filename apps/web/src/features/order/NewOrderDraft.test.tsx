@@ -1,7 +1,7 @@
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { LastTime } from '@vintner/contracts';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Customer, LastTime } from '@vintner/contracts';
 import { customersFixture, winesFixture } from './testData';
 import type { InventoryPolicy } from '@/lib/inventoryPolicy';
 import { NewOrderDraft } from './NewOrderDraft';
@@ -45,11 +45,40 @@ const lastTimeByCustomer: Record<string, LastTime> = {
   },
 };
 
+const customerOf = (id: string) =>
+  customersFixture.find((customer) => customer.id === id) ?? null;
+
+beforeEach(() => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string) => {
+      const q = new URL(url, 'http://localhost').searchParams.get('q') ?? '';
+      return Response.json(
+        customersFixture.filter(({ name }) =>
+          name.toLowerCase().includes(q.toLowerCase()),
+        ),
+      );
+    }),
+  );
+});
+
+afterEach(() => vi.unstubAllGlobals());
+
+async function pickCustomer(
+  user: ReturnType<typeof userEvent.setup>,
+  customer: Customer,
+) {
+  await user.clear(screen.getByLabelText('Customer'));
+  await user.type(screen.getByLabelText('Customer'), customer.name.slice(0, 5));
+  await user.click(
+    await screen.findByRole('option', { name: new RegExp(customer.name) }),
+  );
+}
+
 function renderCaller(customerId = '', policy: InventoryPolicy = 'strict') {
   const view = render(
     <NewOrderDraft
-      customers={customersFixture}
-      customerId={customerId}
+      customer={customerOf(customerId)}
       wines={winesFixture}
       recentWines={[]}
       policy={policy}
@@ -59,8 +88,7 @@ function renderCaller(customerId = '', policy: InventoryPolicy = 'strict') {
   const rerenderWith = (id: string) =>
     view.rerender(
       <NewOrderDraft
-        customers={customersFixture}
-        customerId={id}
+        customer={customerOf(id)}
         wines={winesFixture}
         recentWines={[]}
         policy={policy}
@@ -76,16 +104,20 @@ const phoneField = () => screen.getByLabelText('Caller phone');
 describe('NewOrderDraft', () => {
   it('puts the chosen customer in the URL without scrolling', async () => {
     const { user } = renderCaller();
-    await user.selectOptions(screen.getByLabelText('Customer'), harbour.id);
+    await pickCustomer(user, harbour);
     expect(replace).toHaveBeenCalledWith(`/?customer=${harbour.id}`, {
       scroll: false,
     });
   });
 
-  it('clears the param when the placeholder is chosen', async () => {
-    const { user } = renderCaller(harbour.id);
-    await user.selectOptions(screen.getByLabelText('Customer'), '');
-    expect(replace).toHaveBeenCalledWith('/', { scroll: false });
+  it('shows the chosen customer in the input and keeps the draft when the caller changes', async () => {
+    const { user, rerenderWith } = renderCaller(bellavista.id);
+    expect(screen.getByLabelText('Customer')).toHaveValue(bellavista.name);
+    await user.type(screen.getByLabelText(/Note for the reviewer/), 'Gift');
+    await pickCustomer(user, harbour);
+    rerenderWith(harbour.id);
+    expect(screen.getByLabelText('Customer')).toHaveValue(harbour.name);
+    expect(screen.getByLabelText(/Note for the reviewer/)).toHaveValue('Gift');
   });
 
   it('fills both fields from the button and then shows the note', async () => {
@@ -99,7 +131,7 @@ describe('NewOrderDraft', () => {
   it('clears both fields when both hold the previous usual contact', async () => {
     const { user } = renderCaller(bellavista.id);
     await user.click(screen.getByRole('button', { name: 'Use usual contact' }));
-    await user.selectOptions(screen.getByLabelText('Customer'), harbour.id);
+    await pickCustomer(user, harbour);
     expect(nameField()).toHaveValue('');
     expect(phoneField()).toHaveValue('');
   });
@@ -108,7 +140,7 @@ describe('NewOrderDraft', () => {
     const { user } = renderCaller(bellavista.id);
     await user.type(nameField(), 'Someone Else');
     await user.type(phoneField(), '5551234567');
-    await user.selectOptions(screen.getByLabelText('Customer'), harbour.id);
+    await pickCustomer(user, harbour);
     expect(nameField()).toHaveValue('Someone Else');
     expect(phoneField()).toHaveValue('5551234567');
   });
@@ -117,7 +149,7 @@ describe('NewOrderDraft', () => {
     const { user } = renderCaller(bellavista.id);
     await user.type(nameField(), bellavista.contactName);
     await user.type(phoneField(), '5551234567');
-    await user.selectOptions(screen.getByLabelText('Customer'), harbour.id);
+    await pickCustomer(user, harbour);
     expect(nameField()).toHaveValue(bellavista.contactName);
     expect(phoneField()).toHaveValue('5551234567');
   });
@@ -255,7 +287,7 @@ describe('NewOrderDraft last time', () => {
     await user.click(screen.getByRole('button', { name: 'Add 3 wines' }));
     await user.click(screen.getAllByRole('button', { name: /Last time: / })[0]);
     expect(catalogStatus()).toHaveTextContent(/Added 3 wines/);
-    expect(screen.getAllByRole('status')).toHaveLength(1);
+    expect(screen.getAllByText(/^Added \d+ wines?/)).toHaveLength(1);
   });
 
   it('the Last time hint sets the quantity and adds the line', async () => {
@@ -301,8 +333,7 @@ describe('NewOrderDraft recent wines', () => {
   function renderRecent() {
     render(
       <NewOrderDraft
-        customers={customersFixture}
-        customerId=""
+        customer={null}
         wines={winesFixture}
         recentWines={[brunello]}
         policy="strict"
@@ -420,8 +451,7 @@ describe('NewOrderDraft recent wines', () => {
     const outOfStock = winesFixture.find(({ available }) => available === 0)!;
     render(
       <NewOrderDraft
-        customers={customersFixture}
-        customerId=""
+        customer={null}
         wines={winesFixture}
         recentWines={[outOfStock]}
         policy="strict"

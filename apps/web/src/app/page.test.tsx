@@ -5,7 +5,7 @@ import {
   winesFixture as wines,
 } from '@/features/order/testData';
 import {
-  getCustomers,
+  getCustomer,
   getLastTime,
   getRecentWines,
   getWines,
@@ -20,7 +20,10 @@ vi.mock('@/features/settings/api', () => ({
 }));
 vi.mock('next/server', () => ({ connection: async () => {} }));
 vi.mock('@/features/order/api', () => ({
-  getCustomers: vi.fn(async () => customers),
+  getCustomer: vi.fn(
+    async (id: string) =>
+      customers.find((customer) => customer.id === id) ?? null,
+  ),
   getWines: vi.fn(async () => wines),
   getRecentWines: vi.fn(async () => wines.slice(0, 2)),
   getLastTime: vi.fn(async () => null),
@@ -51,7 +54,8 @@ describe('Home page', () => {
 
   it('selects the customer from ?customer=', async () => {
     await renderHome({ customer: 'cus_harbour' });
-    expect(screen.getByLabelText('Customer')).toHaveValue('cus_harbour');
+    expect(screen.getByLabelText('Customer')).toHaveValue('Harbour Wine Bar');
+    expect(getCustomer).toHaveBeenCalledWith('cus_harbour');
   });
 
   it('shows the last-time card only once a customer is selected', async () => {
@@ -79,11 +83,9 @@ describe('Home page', () => {
   });
 
   it('shows the empty states when the API has no data', async () => {
-    vi.mocked(getCustomers).mockResolvedValueOnce([]);
     vi.mocked(getWines).mockResolvedValueOnce([]);
     vi.mocked(getRecentWines).mockResolvedValueOnce([]);
     await renderHome({});
-    expect(screen.getByLabelText('Customer')).toBeDisabled();
     expect(screen.getByText('No wines to show.')).toBeVisible();
     expect(screen.getByText("You haven't added any wines yet.")).toBeVisible();
   });

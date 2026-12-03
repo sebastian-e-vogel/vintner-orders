@@ -2,6 +2,7 @@ import 'server-only';
 
 import {
   customerListSchema,
+  customerSchema,
   lastTimeResponseSchema,
   saveOrderRequestInvalidSchema,
   saveOrderRequestRejectedSchema,
@@ -10,12 +11,30 @@ import {
   wineListSchema,
   type OrderRequestInput,
 } from '@vintner/contracts';
-import { apiFetch, apiRequest } from '@/lib/api';
+import { ApiError, apiFetch, apiRequest } from '@/lib/api';
 import type { SaveResult } from './saveResult';
 
-export function getCustomers() {
-  // The API returns at most 50 until the customer combobox replaces this list.
-  return apiFetch('/customers?limit=50', customerListSchema);
+// The combobox shows up to 10 options. `q` needs 3+ characters (the API answers 400).
+export function searchCustomers(q: string) {
+  return apiFetch(
+    `/customers?q=${encodeURIComponent(q)}&limit=10`,
+    customerListSchema,
+  );
+}
+
+// null when the id is unknown (404) or malformed (400); other failures throw.
+export async function getCustomer(id: string) {
+  try {
+    return await apiFetch(
+      `/customers/${encodeURIComponent(id)}`,
+      customerSchema,
+    );
+  } catch (error) {
+    if (error instanceof ApiError && [400, 404].includes(error.status)) {
+      return null;
+    }
+    throw error;
+  }
 }
 
 export async function getWines() {

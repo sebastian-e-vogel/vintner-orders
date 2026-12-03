@@ -23,6 +23,7 @@ Each phase leaves the repository in a demoable state. Performance work always re
 - [x] Baseline measurements and `EXPLAIN ANALYZE` on the main queries
 - [ ] Composite indexes, rewritten queries
 - [ ] Keyset (cursor) pagination vs OFFSET at depth
+- [x] Customer search with an accessible combobox
 - [ ] Wine search with autocomplete: `pg_trgm`, full-text, `unaccent`; accessible combobox
 
 ## 3. Auth and roles

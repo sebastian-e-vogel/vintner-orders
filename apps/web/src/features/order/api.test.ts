@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
-  getCustomers,
+  getCustomer,
+  searchCustomers,
   getLastTime,
   getRecentWines,
   getWines,
@@ -70,9 +71,9 @@ describe('getWines', () => {
 
 describe.each([
   [
-    'getCustomers',
-    getCustomers,
-    '/customers?limit=50',
+    'searchCustomers',
+    () => searchCustomers('mar co'),
+    '/customers?q=mar%20co&limit=10',
     customer,
     { ...customer, id: 'x' },
   ],
@@ -109,6 +110,29 @@ describe.each([
   ])('rejects a malformed response: %s', async (_case, body) => {
     respond(body);
     await expect(read()).rejects.toThrow();
+  });
+});
+
+describe('getCustomer', () => {
+  it('returns the parsed customer and never caches', async () => {
+    respond(customer);
+    await expect(getCustomer(customer.id)).resolves.toEqual(customer);
+    expect(fetchMock).toHaveBeenCalledWith(
+      `http://api.test/customers/${customer.id}`,
+      expect.objectContaining({ cache: 'no-store' }),
+    );
+  });
+
+  it.each([400, 404])('returns null for a %i response', async (status) => {
+    respond({ message: 'nope' }, status);
+    await expect(getCustomer('nope')).resolves.toBeNull();
+  });
+
+  it('rejects other failures and malformed responses', async () => {
+    respond({ message: 'down' }, 500);
+    await expect(getCustomer(customer.id)).rejects.toThrow('500');
+    respond({ ...customer, id: 'x' });
+    await expect(getCustomer(customer.id)).rejects.toThrow();
   });
 });
 

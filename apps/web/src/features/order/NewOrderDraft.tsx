@@ -25,8 +25,8 @@ import type { Wine } from '@vintner/contracts';
 import { describeWine } from './wine';
 
 type NewOrderDraftProps = {
-  customers: Customer[];
-  customerId: string;
+  // The caller from ?customer=, or null when none or unknown.
+  customer: Customer | null;
   wines: Wine[];
   recentWines: Wine[];
   policy: InventoryPolicy;
@@ -46,8 +46,7 @@ type SaveFlow = {
 // Temporarily owns the whole draft: the caller and the request lines (wine id -> wine copy and quantity text).
 // Lines are not kept across a refresh yet; the review-and-save flow decides how the draft survives.
 export function NewOrderDraft({
-  customers,
-  customerId,
+  customer,
   wines,
   recentWines,
   policy,
@@ -57,7 +56,7 @@ export function NewOrderDraft({
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
   // Shows the chosen customer straight away while the URL change loads.
-  const [chosenId, setChosenId] = useOptimistic(customerId);
+  const [chosenCustomer, setChosenCustomer] = useOptimistic(customer);
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [lines, setLines] = useState<Record<string, DraftLine>>({});
@@ -70,13 +69,13 @@ export function NewOrderDraft({
   const [flow, setFlow] = useState<SaveFlow>();
   // One key per draft, made when saving starts. It survives only an unconfirmed save.
   const [idempotencyKey, setIdempotencyKey] = useState<string>();
-  const customerRef = useRef<HTMLSelectElement>(null);
+  const customerRef = useRef<HTMLInputElement>(null);
   const nameRef = useRef<HTMLInputElement>(null);
   const phoneRef = useRef<HTMLInputElement>(null);
   const notesRef = useRef<HTMLTextAreaElement>(null);
   const producerRef = useRef<HTMLSelectElement>(null);
 
-  const chosenCustomer = customers.find(({ id }) => id === chosenId);
+  const chosenId = chosenCustomer?.id ?? '';
   const lastTimeQuantities = Object.fromEntries(
     (lastTime?.items ?? []).map(({ wine, quantity }) => [wine.id, quantity]),
   );
@@ -101,20 +100,17 @@ export function NewOrderDraft({
     flow?.phase.kind === 'unconfirmed' ||
     (flow?.phase.kind === 'saving' && flow.phase.isRetry);
 
-  function handleCustomerChange(nextId: string) {
-    const previous = customers.find(({ id }) => id === chosenId);
+  function handleCustomerChange(next: Customer | null) {
+    const previous = chosenCustomer;
     if (previous?.contactName === name && previous.phone === phone) {
       setName('');
       setPhone('');
     }
     startTransition(() => {
-      setChosenId(nextId);
-      router.replace(
-        nextId ? `/?customer=${encodeURIComponent(nextId)}` : '/',
-        {
-          scroll: false,
-        },
-      );
+      setChosenCustomer(next);
+      router.replace(next ? `/?customer=${encodeURIComponent(next.id)}` : '/', {
+        scroll: false,
+      });
     });
   }
 
@@ -182,7 +178,7 @@ export function NewOrderDraft({
   }
 
   function clearDraft() {
-    handleCustomerChange('');
+    handleCustomerChange(null);
     setName('');
     setPhone('');
     setLines({});
@@ -300,8 +296,7 @@ export function NewOrderDraft({
     <>
       <LockGroup isLocked={isLocked}>
         <CallerSection
-          customers={customers}
-          customerId={chosenId}
+          customer={chosenCustomer}
           name={name}
           phone={phone}
           errors={{

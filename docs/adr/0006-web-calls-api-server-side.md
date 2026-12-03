@@ -14,11 +14,12 @@ Status: accepted
 - Per feature, `api.ts` holds the calls to the API and starts with `import 'server-only'`, so a Client Component cannot import it. `actions.ts` holds the thin `'use server'` actions: they validate their input with the contracts schemas (an action is a public POST endpoint) and delegate to `api.ts`.
 - Only the server-only API code reads `API_URL` / `process.env`.
 - When a second feature needs the same fetch, URL, error and parse logic, it moves to a server-only `src/lib/api.ts` (ADR 0004). We do not build a generic client before that.
+- Exception for typeahead: a read that is not tied to page navigation (the customer combobox) may go through a read-only Next route handler under `app/api/`. It validates its input with the contracts schema and delegates to the same server-only `api.ts`, so the browser still never calls the Nest API. Server Actions stay for writes only, because actions are queued one at a time and a typeahead must not wait behind a slow one.
 - Reference: the bundled Next docs `01-app/02-guides/data-security.md` and `server-actions.md`.
 
 ## Consequences
 - No CORS setup, and `API_URL` never reaches the client bundle.
 - Pages that read the API are dynamic, so `next build` does not need a running API.
 - Each read is a server-to-API hop with no cache. We add caching only after measuring a need.
-- Alternatives rejected: browser `fetch` with CORS and a public API URL; Next route handlers as a proxy.
+- Alternatives rejected: browser `fetch` with CORS and a public API URL; Next route handlers as a proxy for the whole API (the typeahead exception above is narrow and read-only).
 - Auth and an audit log of changes are out of scope (roadmap phase 3).

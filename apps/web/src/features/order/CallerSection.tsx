@@ -1,27 +1,25 @@
 import { Field } from '@/components/ui/Field';
 import { Input } from '@/components/ui/Input';
-import { Select } from '@/components/ui/Select';
+import { CustomerCombobox } from './CustomerCombobox';
 import { UsualContact } from './UsualContact';
 import type { CallerErrors } from './callerValidation';
 import type { Customer } from '@vintner/contracts';
 
 type CallerSectionProps = {
-  customers: Customer[];
-  customerId: string;
+  customer: Customer | null;
   name: string;
   phone: string;
   errors: CallerErrors;
-  customerRef?: React.Ref<HTMLSelectElement>;
+  customerRef?: React.Ref<HTMLInputElement>;
   nameRef?: React.Ref<HTMLInputElement>;
   phoneRef?: React.Ref<HTMLInputElement>;
-  onCustomerChange: (customerId: string) => void;
+  onCustomerChange: (customer: Customer) => void;
   onNameChange: (name: string) => void;
   onPhoneChange: (phone: string) => void;
 };
 
 export function CallerSection({
-  customers,
-  customerId,
+  customer,
   name,
   phone,
   errors,
@@ -32,9 +30,6 @@ export function CallerSection({
   onNameChange,
   onPhoneChange,
 }: CallerSectionProps) {
-  const customer = customers.find(({ id }) => id === customerId);
-  const hasCustomers = customers.length > 0;
-
   return (
     <section
       aria-labelledby="caller-heading"
@@ -56,30 +51,16 @@ export function CallerSection({
         <Field
           id="caller-customer"
           label="Customer"
-          help={
-            hasCustomers
-              ? undefined
-              : 'There are no customers yet, so an order request cannot be taken.'
-          }
+          help="Type at least 3 letters of the customer or contact name."
           error={errors.customer}
         >
           {(controlProps) => (
-            <Select
+            <CustomerCombobox
               {...controlProps}
-              ref={customerRef}
-              value={customerId}
-              disabled={!hasCustomers}
-              onChange={(event) => onCustomerChange(event.target.value)}
-            >
-              <option value="">
-                {hasCustomers ? 'Choose a customer…' : 'No customers available'}
-              </option>
-              {customers.map(({ id, name }) => (
-                <option key={id} value={id}>
-                  {name}
-                </option>
-              ))}
-            </Select>
+              selected={customer}
+              inputRef={customerRef}
+              onSelect={onCustomerChange}
+            />
           )}
         </Field>
         <Field id="caller-name" label="Caller name" error={errors.name}>
