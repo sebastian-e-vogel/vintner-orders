@@ -37,9 +37,11 @@ export async function getCustomer(id: string) {
   }
 }
 
-export async function getWines() {
-  // First page only until the search UI lands.
-  const { items } = await apiFetch('/wines?limit=100', winePageSchema);
+// First page of 50 only, matching `q` (3+ characters) on name and SKU.
+export async function getWines({ q }: { q?: string } = {}) {
+  const params = new URLSearchParams({ limit: '50' });
+  if (q) params.set('q', q);
+  const { items } = await apiFetch(`/wines?${params}`, winePageSchema);
   return items;
 }
 

@@ -9,7 +9,11 @@ import {
   producerOptions,
 } from './groupByProducer';
 import type { GoTo } from './goTo';
+import { NoWinesMatch } from './NoWinesMatch';
 import { ProducerGroupCard } from './ProducerGroupCard';
+import { validQuery } from './searchQuery';
+import { useWineSearch } from './useWineSearch';
+import { WineSearch } from './WineSearch';
 import type { Wine } from '@vintner/contracts';
 
 type WineSectionProps = {
@@ -19,9 +23,16 @@ type WineSectionProps = {
   lastTimeQuantities: Record<string, number>;
   // Latest add message, announced to screen readers.
   statusMessage: string;
+  // The ?q= from the URL as typed, and whether a new search is loading.
+  query: string;
+  isSearching: boolean;
+  // True when the wines could not be loaded.
+  hasError: boolean;
   producer: string;
   producerRef?: React.Ref<HTMLSelectElement>;
   goTo?: GoTo;
+  // Called with the trimmed text once typing stops; '' clears the search.
+  onSearchChange: (query: string) => void;
   onProducerChange: (producer: string) => void;
   onQuantityChange: (wineId: string, quantityText: string) => void;
 };
@@ -32,13 +43,24 @@ export function WineSection({
   policy,
   lastTimeQuantities,
   statusMessage,
+  query,
+  isSearching,
+  hasError,
   producer,
   producerRef,
   goTo,
+  onSearchChange,
   onProducerChange,
   onQuantityChange,
 }: WineSectionProps) {
   const groups = groupByProducer(wines, producer);
+  const search = useWineSearch(query, onSearchChange);
+  const shownCount = groups.reduce(
+    (total, group) =>
+      total + group.names.reduce((sum, name) => sum + name.wines.length, 0),
+    0,
+  );
+  const activeQuery = validQuery(query);
 
   return (
     <section
@@ -57,6 +79,9 @@ export function WineSection({
         </span>
         Wines — type a quantity to add it
       </h2>
+      <div className="max-w-md">
+        <WineSearch text={search.text} onChange={search.change} />
+      </div>
       <div className="max-w-md">
         <Field
           id="wine-filter"
@@ -83,20 +108,36 @@ export function WineSection({
       <p role="status" className="text-sm">
         {statusMessage}
       </p>
-      {groups.length === 0 ? (
-        <p className="text-muted">No wines to show.</p>
+      {hasError ? (
+        <p role="alert" className="text-danger">
+          Wines could not be loaded. Try searching again.
+        </p>
+      ) : groups.length === 0 ? (
+        activeQuery ? (
+          <NoWinesMatch query={activeQuery} onClear={search.clear} />
+        ) : (
+          <p className="text-muted">No wines to show.</p>
+        )
       ) : (
-        groups.map((group) => (
-          <ProducerGroupCard
-            key={group.producer}
-            group={group}
-            lines={lines}
-            policy={policy}
-            lastTimeQuantities={lastTimeQuantities}
-            goTo={goTo}
-            onQuantityChange={onQuantityChange}
-          />
-        ))
+        <div
+          aria-busy={isSearching}
+          className={`flex flex-col gap-5 ${isSearching ? 'opacity-60' : ''}`}
+        >
+          <p className="text-sm text-muted">
+            {isSearching ? 'Updating wines…' : `Showing 1–${shownCount}`}
+          </p>
+          {groups.map((group) => (
+            <ProducerGroupCard
+              key={group.producer}
+              group={group}
+              lines={lines}
+              policy={policy}
+              lastTimeQuantities={lastTimeQuantities}
+              goTo={goTo}
+              onQuantityChange={onQuantityChange}
+            />
+          ))}
+        </div>
       )}
     </section>
   );

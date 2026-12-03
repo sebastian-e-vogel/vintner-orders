@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Customer, LastTime } from '@vintner/contracts';
@@ -12,7 +12,11 @@ const scrollIntoView = vi.fn();
 const matchMedia = vi.fn(() => ({ matches: false }));
 Element.prototype.scrollIntoView = scrollIntoView;
 window.matchMedia = matchMedia as never;
-vi.mock('next/navigation', () => ({ useRouter: () => ({ replace }) }));
+let currentSearch = '';
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ replace }),
+  useSearchParams: () => new URLSearchParams(currentSearch),
+}));
 
 beforeEach(() => {
   replace.mockClear();
@@ -80,6 +84,8 @@ function renderCaller(customerId = '', policy: InventoryPolicy = 'strict') {
     <NewOrderDraft
       customer={customerOf(customerId)}
       wines={winesFixture}
+      query=""
+      winesFailed={false}
       recentWines={[]}
       policy={policy}
       lastTime={lastTimeByCustomer[customerId] ?? null}
@@ -90,6 +96,8 @@ function renderCaller(customerId = '', policy: InventoryPolicy = 'strict') {
       <NewOrderDraft
         customer={customerOf(id)}
         wines={winesFixture}
+        query=""
+        winesFailed={false}
         recentWines={[]}
         policy={policy}
         lastTime={lastTimeByCustomer[id] ?? null}
@@ -335,6 +343,8 @@ describe('NewOrderDraft recent wines', () => {
       <NewOrderDraft
         customer={null}
         wines={winesFixture}
+        query=""
+        winesFailed={false}
         recentWines={[brunello]}
         policy="strict"
         lastTime={null}
@@ -453,6 +463,8 @@ describe('NewOrderDraft recent wines', () => {
       <NewOrderDraft
         customer={null}
         wines={winesFixture}
+        query=""
+        winesFailed={false}
         recentWines={[outOfStock]}
         policy="strict"
         lastTime={null}
@@ -522,5 +534,134 @@ describe('NewOrderDraft request panel', () => {
   it('names the chosen customer in the panel', () => {
     renderCaller(bellavista.id);
     expect(within(panel()).getByText(bellavista.name)).toBeVisible();
+  });
+});
+
+describe('NewOrderDraft search', () => {
+  const brunello = winesFixture.find(({ id }) => id === 'wine_08')!;
+  const others = winesFixture.filter(({ id }) => id !== 'wine_08');
+
+  afterEach(() => {
+    currentSearch = '';
+  });
+
+  function renderSearch(props: {
+    customer?: Customer;
+    wines?: typeof winesFixture;
+    query?: string;
+  }) {
+    const view = render(
+      <NewOrderDraft
+        customer={props.customer ?? null}
+        wines={props.wines ?? winesFixture}
+        query={props.query ?? ''}
+        winesFailed={false}
+        recentWines={[brunello]}
+        policy="strict"
+        lastTime={null}
+      />,
+    );
+    return {
+      view,
+      user: userEvent.setup(),
+    };
+  }
+  const search = () => screen.getByLabelText('Search name or SKU');
+
+  it('puts q in the URL after the debounce, keeping the customer, without scrolling', async () => {
+    currentSearch = `customer=${harbour.id}`;
+    const { user } = renderSearch({ customer: harbour });
+    await user.type(search(), ' pinot ');
+    expect(replace).not.toHaveBeenCalled();
+    await waitFor(() =>
+      expect(replace).toHaveBeenCalledExactlyOnceWith(
+        `/?customer=${harbour.id}&q=pinot`,
+        { scroll: false },
+      ),
+    );
+  });
+
+  it('removes q under 3 characters', async () => {
+    currentSearch = 'q=pinot';
+    const { user } = renderSearch({ query: 'pinot' });
+    await user.clear(search());
+    await user.type(search(), 'pi');
+    await waitFor(() =>
+      expect(replace).toHaveBeenLastCalledWith('/', { scroll: false }),
+    );
+  });
+
+  it('does not navigate when a short search changes nothing in the URL', async () => {
+    const { user } = renderSearch({});
+    await user.type(search(), 'pi');
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    expect(replace).not.toHaveBeenCalled();
+  });
+
+  it('keeps a customer that arrives in the URL while the search is waiting', async () => {
+    const { user, view } = renderSearch({});
+    await user.type(search(), 'pinot');
+    currentSearch = `customer=${harbour.id}`;
+    view.rerender(
+      <NewOrderDraft
+        customer={harbour}
+        wines={winesFixture}
+        query=""
+        winesFailed={false}
+        recentWines={[brunello]}
+        policy="strict"
+        lastTime={null}
+      />,
+    );
+    await waitFor(() =>
+      expect(replace).toHaveBeenCalledExactlyOnceWith(
+        `/?customer=${harbour.id}&q=pinot`,
+        { scroll: false },
+      ),
+    );
+  });
+
+  it('keeps q when the customer changes', async () => {
+    currentSearch = 'q=pinot';
+    const { user } = renderSearch({ query: 'pinot' });
+    await pickCustomer(user, harbour);
+    expect(replace).toHaveBeenCalledWith(`/?q=pinot&customer=${harbour.id}`, {
+      scroll: false,
+    });
+  });
+
+  it('keeps the draft lines and notes when the wines on the page change', async () => {
+    const { user, view } = renderSearch({});
+    await user.type(screen.getByLabelText(/Note for the reviewer/), 'Gift');
+    await user.type(
+      screen.getByRole('textbox', {
+        name: /Quantity for Bellerive Brunello di Montalcino 2020, 750 ml/,
+      }),
+      '6',
+    );
+    view.rerender(
+      <NewOrderDraft
+        customer={null}
+        wines={others}
+        query="riesling"
+        winesFailed={false}
+        recentWines={[brunello]}
+        policy="strict"
+        lastTime={null}
+      />,
+    );
+    const panel = screen.getByRole('complementary', { name: 'This request' });
+    expect(panel).toHaveTextContent('Brunello');
+    expect(screen.getByLabelText(/Note for the reviewer/)).toHaveValue('Gift');
+    expect(search()).toHaveValue('');
+  });
+
+  it('says a recent wine is not on the page and leaves focus alone', async () => {
+    const { user } = renderSearch({ wines: others });
+    await user.click(
+      screen.getByRole('button', { name: new RegExp(brunello.name) }),
+    );
+    expect(catalogStatus()).toHaveTextContent(/not in the wines shown/);
+    expect(scrollIntoView).not.toHaveBeenCalled();
   });
 });

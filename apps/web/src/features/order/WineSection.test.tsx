@@ -1,7 +1,13 @@
-import { render, screen, within } from '@testing-library/react';
+import {
+  cleanup,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { InventoryPolicy } from '@/lib/inventoryPolicy';
 import { winesFixture } from './testData';
 import { allProducers } from './groupByProducer';
@@ -11,9 +17,17 @@ import type { Wine } from '@vintner/contracts';
 function Harness({
   policy,
   wines = winesFixture,
+  query = '',
+  isSearching = false,
+  hasError = false,
+  onSearchChange = () => {},
 }: {
   policy: InventoryPolicy;
   wines?: Wine[];
+  query?: string;
+  isSearching?: boolean;
+  hasError?: boolean;
+  onSearchChange?: (query: string) => void;
 }) {
   const [lines, setLines] = useState<Record<string, string>>({});
   const [producer, setProducer] = useState(allProducers);
@@ -24,6 +38,10 @@ function Harness({
       policy={policy}
       lastTimeQuantities={{}}
       statusMessage=""
+      query={query}
+      isSearching={isSearching}
+      hasError={hasError}
+      onSearchChange={onSearchChange}
       producer={producer}
       onProducerChange={setProducer}
       onQuantityChange={(id, text) => setLines((c) => ({ ...c, [id]: text }))}
@@ -200,5 +218,93 @@ describe('WineSection row level colour', () => {
     expect(row()).toHaveClass('border-warning', 'bg-warning-soft');
     await user.type(qty(holtz2023), '999');
     expect(row()).toHaveClass('border-danger', 'bg-danger-soft');
+  });
+});
+
+describe('WineSection search', () => {
+  function setupSearch(props: Parameters<typeof Harness>[0]) {
+    render(<Harness {...props} />);
+    return userEvent.setup();
+  }
+  const search = () => screen.getByLabelText('Search name or SKU');
+
+  it('reports the trimmed text once typing stops for 300 ms', async () => {
+    const onSearchChange = vi.fn();
+    const user = setupSearch({ policy: 'strict', onSearchChange });
+    await user.type(search(), ' pin ');
+    expect(onSearchChange).not.toHaveBeenCalled();
+    await waitFor(() =>
+      expect(onSearchChange).toHaveBeenCalledExactlyOnceWith('pin'),
+    );
+    expect(search()).toHaveValue(' pin ');
+  });
+
+  it('hints under 3 characters and drops the hint at 3', async () => {
+    const user = setupSearch({ policy: 'strict' });
+    await user.type(search(), 'pi');
+    expect(
+      screen.getByText('Type at least 3 characters to search.'),
+    ).toBeVisible();
+    await user.type(search(), 'n');
+    expect(screen.queryByText(/Type at least 3/)).not.toBeInTheDocument();
+  });
+
+  it('does not report after the section unmounts', async () => {
+    const onSearchChange = vi.fn();
+    const user = setupSearch({ policy: 'strict', onSearchChange });
+    await user.type(search(), 'pinot');
+    cleanup();
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    expect(onSearchChange).not.toHaveBeenCalled();
+  });
+
+  it('shows the count of the wines on the page', () => {
+    render(<Harness policy="strict" wines={winesFixture.slice(0, 3)} />);
+    expect(screen.getByText('Showing 1–3')).toBeVisible();
+  });
+
+  it('keeps the input and its text while a new search loads', () => {
+    render(<Harness policy="strict" query="pinot" isSearching />);
+    expect(search()).toHaveValue('pinot');
+    expect(search()).toBeEnabled();
+    expect(screen.getByText('Updating wines…')).toBeVisible();
+  });
+
+  it('says no wines match and clears the search', async () => {
+    const onSearchChange = vi.fn();
+    const user = setupSearch({
+      policy: 'strict',
+      wines: [],
+      query: 'zzz',
+      onSearchChange,
+    });
+    expect(screen.getByText(/No wines match/)).toHaveTextContent('zzz');
+    await user.click(screen.getByRole('button', { name: 'Clear search' }));
+    expect(onSearchChange).toHaveBeenCalledWith('');
+    expect(search()).toHaveValue('');
+  });
+
+  it('shows a plain empty state when there is no search', () => {
+    render(<Harness policy="strict" wines={[]} />);
+    expect(screen.getByText('No wines to show.')).toBeVisible();
+  });
+
+  it('shows an inline error and keeps the search input', () => {
+    render(<Harness policy="strict" wines={[]} hasError query="pinot" />);
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Wines could not be loaded.',
+    );
+    expect(search()).toHaveValue('pinot');
+  });
+
+  it('tabs from the search to the producer select, then to the first quantity', async () => {
+    const user = setupSearch({ policy: 'strict' });
+    await user.click(search());
+    await user.tab();
+    expect(screen.getByLabelText('Show')).toHaveFocus();
+    await user.tab();
+    expect(
+      screen.getAllByRole('textbox', { name: /Quantity for/ })[0],
+    ).toHaveFocus();
   });
 });

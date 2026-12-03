@@ -28,7 +28,10 @@ vi.mock('@/features/order/api', () => ({
   getRecentWines: vi.fn(async () => wines.slice(0, 2)),
   getLastTime: vi.fn(async () => null),
 }));
-vi.mock('next/navigation', () => ({ useRouter: () => ({ replace: vi.fn() }) }));
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ replace: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(),
+}));
 
 const renderHome = async (searchParams: Record<string, string | string[]>) =>
   render(await Home({ searchParams: Promise.resolve(searchParams) }));
@@ -97,8 +100,34 @@ describe('Home page', () => {
     ).rejects.toThrow('API down');
   });
 
-  it('rejects when a read fails, so error.tsx takes over', async () => {
+  it('asks the API for the search from ?q= and shows it in the input', async () => {
+    vi.mocked(getWines).mockClear();
+    await renderHome({ q: ' pinot ' });
+    expect(getWines).toHaveBeenCalledWith({ q: 'pinot' });
+    expect(screen.getByLabelText('Search name or SKU')).toHaveValue('pinot');
+  });
+
+  it.each([
+    ['too short', { q: 'pi' }],
+    ['repeated', { q: ['pinot', 'riesling'] }],
+  ])('does not send a %s q to the API', async (_, params) => {
+    vi.mocked(getWines).mockClear();
+    await renderHome(params);
+    expect(getWines).toHaveBeenCalledWith({ q: undefined });
+  });
+
+  it('shows an inline error when the wines fail, keeping the rest of the page', async () => {
     vi.mocked(getWines).mockRejectedValueOnce(new Error('API down'));
+    await renderHome({ q: 'pinot' });
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Wines could not be loaded.',
+    );
+    expect(screen.getByLabelText('Search name or SKU')).toHaveValue('pinot');
+    expect(screen.getByLabelText('Customer')).toBeVisible();
+  });
+
+  it('rejects when another read fails, so error.tsx takes over', async () => {
+    vi.mocked(getRecentWines).mockRejectedValueOnce(new Error('API down'));
     await expect(Home({ searchParams: Promise.resolve({}) })).rejects.toThrow(
       'API down',
     );

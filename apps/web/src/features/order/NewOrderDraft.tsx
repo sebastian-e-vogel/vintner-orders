@@ -1,6 +1,6 @@
 'use client';
 
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { useOptimistic, useRef, useState, useTransition } from 'react';
 import type { InventoryPolicy } from '@/lib/inventoryPolicy';
 import { CallerSection } from './CallerSection';
@@ -23,11 +23,17 @@ import { allProducers } from './groupByProducer';
 import { WineSection } from './WineSection';
 import type { Wine } from '@vintner/contracts';
 import { describeWine } from './wine';
+import { validQuery } from './searchQuery';
+import { urlWith } from './urlParams';
 
 type NewOrderDraftProps = {
   // The caller from ?customer=, or null when none or unknown.
   customer: Customer | null;
   wines: Wine[];
+  // The ?q= as typed, shown in the search input.
+  query: string;
+  // True when the wines could not be loaded.
+  winesFailed: boolean;
   recentWines: Wine[];
   policy: InventoryPolicy;
   // undefined means the customer has no orders or pending requests.
@@ -48,13 +54,17 @@ type SaveFlow = {
 export function NewOrderDraft({
   customer,
   wines,
+  query,
+  winesFailed,
   recentWines,
   policy,
   lastTime,
   onSave,
 }: NewOrderDraftProps) {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const [isPending, startTransition] = useTransition();
+  const [isSearching, startSearch] = useTransition();
   // Shows the chosen customer straight away while the URL change loads.
   const [chosenCustomer, setChosenCustomer] = useOptimistic(customer);
   const [name, setName] = useState('');
@@ -108,15 +118,50 @@ export function NewOrderDraft({
     }
     startTransition(() => {
       setChosenCustomer(next);
-      router.replace(next ? `/?customer=${encodeURIComponent(next.id)}` : '/', {
+      router.replace(urlWith(searchParams, { customer: next?.id ?? null }), {
         scroll: false,
       });
     });
   }
 
+  // Only a valid q goes in the URL. The draft stays: this component is not remounted.
+  function handleSearchChange(next: string) {
+    const nextQuery = validQuery(next) ?? null;
+    if (nextQuery === (validQuery(query) ?? null)) return;
+    setGoTo(undefined);
+    startSearch(() => {
+      // The debounce runs the latest handler, and a customer picked meanwhile
+      // may not be in the URL yet, so it comes from the optimistic value.
+      router.replace(
+        urlWith(searchParams, {
+          q: nextQuery,
+          customer: chosenCustomer?.id ?? null,
+        }),
+        { scroll: false },
+      );
+    });
+  }
+
+  const isOnPage = (wineId: string) => wines.some(({ id }) => id === wineId);
+
+  function announceOffPage(wineId: string) {
+    const wine = [
+      ...wines,
+      ...recentWines,
+      ...Object.values(lines).map((line) => line.wine),
+      ...(lastTime?.items ?? []).map((item) => item.wine),
+    ].find(({ id }) => id === wineId);
+    // TODO(#102): jump to the off-page wine via ?sku=
+    setAddMessage(
+      `${wine ? describeWine(wine) : 'This wine'} is not in the wines shown. Search for its name or SKU.`,
+    );
+  }
+
   // Moves the rep to the first wine's quantity and highlights all of them. Focus is
   // applied by the row once it renders, so a hidden wine first resets the filter.
-  function goToWines(wineIds: string[]) {
+  function goToWines(allIds: string[]) {
+    const wineIds = allIds.filter(isOnPage);
+    if (wineIds.length === 0) return;
     const isHidden = wines.some(
       (wine) => wineIds.includes(wine.id) && wine.producer !== producer,
     );
@@ -129,6 +174,7 @@ export function NewOrderDraft({
   }
 
   function handleGoToLine(wineId: string) {
+    if (!isOnPage(wineId)) return announceOffPage(wineId);
     setAddMessage('');
     goToWines([wineId]);
   }
@@ -277,7 +323,7 @@ export function NewOrderDraft({
   // Picking a recent wine only moves the rep to its quantity: the line appears once they type.
   function handleRecentPick(wineId: string) {
     const wine = wines.find(({ id }) => id === wineId);
-    if (!wine) return;
+    if (!wine) return announceOffPage(wineId);
     const name = describeWine(wine);
     if (lines[wineId] !== undefined) {
       setAddMessage('');
@@ -342,9 +388,13 @@ export function NewOrderDraft({
               policy={policy}
               lastTimeQuantities={lastTimeQuantities}
               statusMessage={addMessage}
+              query={query}
+              isSearching={isSearching}
+              hasError={winesFailed}
               producer={producer}
               producerRef={producerRef}
               goTo={goTo}
+              onSearchChange={handleSearchChange}
               onProducerChange={handleProducerChange}
               onQuantityChange={handleQuantityChange}
             />
