@@ -1,12 +1,14 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import {
   customersFixture as customers,
+  producersFixture,
   winesFixture as wines,
 } from '@/features/order/testData';
 import {
   getCustomer,
   getLastTime,
+  getProducers,
   getRecentWines,
   getWines,
 } from '@/features/order/api';
@@ -25,6 +27,7 @@ vi.mock('@/features/order/api', () => ({
       customers.find((customer) => customer.id === id) ?? null,
   ),
   getWines: vi.fn(async () => wines),
+  getProducers: vi.fn(async () => producersFixture),
   getRecentWines: vi.fn(async () => wines.slice(0, 2)),
   getLastTime: vi.fn(async () => null),
 }));
@@ -103,7 +106,7 @@ describe('Home page', () => {
   it('asks the API for the search from ?q= and shows it in the input', async () => {
     vi.mocked(getWines).mockClear();
     await renderHome({ q: ' pinot ' });
-    expect(getWines).toHaveBeenCalledWith({ q: 'pinot' });
+    expect(getWines).toHaveBeenCalledWith({ q: 'pinot', producer: undefined });
     expect(screen.getByLabelText('Search name or SKU')).toHaveValue('pinot');
   });
 
@@ -113,7 +116,51 @@ describe('Home page', () => {
   ])('does not send a %s q to the API', async (_, params) => {
     vi.mocked(getWines).mockClear();
     await renderHome(params);
-    expect(getWines).toHaveBeenCalledWith({ q: undefined });
+    expect(getWines).toHaveBeenCalledWith({
+      q: undefined,
+      producer: undefined,
+    });
+  });
+
+  it('asks the API for ?producer= as given and shows it selected', async () => {
+    vi.mocked(getWines).mockClear();
+    await renderHome({ producer: ' Bellerive ' });
+    expect(getWines).toHaveBeenCalledWith({
+      q: undefined,
+      producer: ' Bellerive ',
+    });
+    expect(screen.getByLabelText('Show')).toHaveValue(' Bellerive ');
+  });
+
+  it.each([
+    ['repeated', { producer: ['Bellerive', 'Domaine Aubert'] }],
+    ['empty', { producer: '' }],
+  ])('does not send a %s producer', async (_, params) => {
+    vi.mocked(getWines).mockClear();
+    await renderHome(params);
+    expect(getWines).toHaveBeenCalledWith({
+      q: undefined,
+      producer: undefined,
+    });
+  });
+
+  it('fills the select from the producers API, not from the wines', async () => {
+    vi.mocked(getProducers).mockResolvedValueOnce(['Zeta Cellars']);
+    await renderHome({});
+    expect(
+      within(screen.getByLabelText('Show'))
+        .getAllByRole('option')
+        .map((o) => o.textContent),
+    ).toEqual(['All producers', 'Zeta Cellars']);
+  });
+
+  it('keeps the page when the producers fail, with a note', async () => {
+    vi.mocked(getProducers).mockRejectedValueOnce(new Error('API down'));
+    await renderHome({ producer: 'Bellerive' });
+    expect(
+      screen.getByText('The producer list could not be loaded.'),
+    ).toBeVisible();
+    expect(screen.getByLabelText('Show')).toHaveValue('Bellerive');
   });
 
   it('shows an inline error when the wines fail, keeping the rest of the page', async () => {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { winesFixture } from './testData';
-import { groupByProducer, producerOptions } from './groupByProducer';
+import { groupByProducer } from './groupByProducer';
 
 const find = (producer: string) =>
   groupByProducer(winesFixture).find((g) => g.producer === producer)!;
@@ -66,22 +66,7 @@ describe('groupByProducer', () => {
     ]);
   });
 
-  it('filters to one producer', () => {
-    const groups = groupByProducer(winesFixture, 'Casa Marolo');
-    expect(groups.map((g) => g.producer)).toEqual(['Casa Marolo']);
-  });
-
-  it('returns nothing for an empty catalog or an unknown producer', () => {
+  it('returns nothing for an empty catalog', () => {
     expect(groupByProducer([])).toEqual([]);
-    expect(groupByProducer(winesFixture, 'Nobody')).toEqual([]);
-  });
-});
-
-describe('producerOptions', () => {
-  it('lists each producer once, alphabetically', () => {
-    const options = producerOptions(winesFixture);
-    expect(options[0]).toBe('Bellerive');
-    expect(options).toContain('Casa Maroli');
-    expect(new Set(options).size).toBe(options.length);
   });
 });

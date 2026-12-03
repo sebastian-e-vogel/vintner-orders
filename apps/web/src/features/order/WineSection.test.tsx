@@ -9,15 +9,16 @@ import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import type { InventoryPolicy } from '@/lib/inventoryPolicy';
-import { winesFixture } from './testData';
-import { allProducers } from './groupByProducer';
-import { WineSection } from './WineSection';
+import { producersFixture, winesFixture } from './testData';
+import { allProducers, WineSection } from './WineSection';
 import type { Wine } from '@vintner/contracts';
 
 function Harness({
   policy,
   wines = winesFixture,
   query = '',
+  producers = producersFixture,
+  initialProducer = allProducers,
   isSearching = false,
   hasError = false,
   onSearchChange = () => {},
@@ -25,12 +26,14 @@ function Harness({
   policy: InventoryPolicy;
   wines?: Wine[];
   query?: string;
+  producers?: string[] | null;
+  initialProducer?: string;
   isSearching?: boolean;
   hasError?: boolean;
   onSearchChange?: (query: string) => void;
 }) {
   const [lines, setLines] = useState<Record<string, string>>({});
-  const [producer, setProducer] = useState(allProducers);
+  const [producer, setProducer] = useState(initialProducer);
   return (
     <WineSection
       wines={wines}
@@ -42,6 +45,7 @@ function Harness({
       isSearching={isSearching}
       hasError={hasError}
       onSearchChange={onSearchChange}
+      producers={producers}
       producer={producer}
       onProducerChange={setProducer}
       onQuantityChange={(id, text) => setLines((c) => ({ ...c, [id]: text }))}
@@ -96,16 +100,41 @@ describe('WineSection catalog', () => {
     expect(abbr).toHaveAttribute('title', 'Non-vintage');
   });
 
-  it('filters to one producer', async () => {
-    const user = setup('strict');
+  it('reports the picked producer, and All producers as an empty one', async () => {
+    const onProducerChange = vi.fn();
+    render(
+      <WineSection
+        wines={winesFixture}
+        lines={{}}
+        policy="strict"
+        lastTimeQuantities={{}}
+        statusMessage=""
+        query=""
+        isSearching={false}
+        hasError={false}
+        producers={producersFixture}
+        producer=""
+        onSearchChange={() => {}}
+        onProducerChange={onProducerChange}
+        onQuantityChange={() => {}}
+      />,
+    );
+    const user = userEvent.setup();
     await user.selectOptions(screen.getByLabelText('Show'), 'Domaine Aubert');
+    expect(onProducerChange).toHaveBeenLastCalledWith('Domaine Aubert');
+  });
+
+  it('shows every row it is given: filtering is the server job', () => {
+    setup(
+      'strict',
+      winesFixture.filter((w) => w.producer === 'Bellerive'),
+    );
     expect(
       screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent),
-    ).toEqual(['Domaine Aubert']);
-    await user.selectOptions(screen.getByLabelText('Show'), '');
-    expect(screen.getAllByRole('heading', { level: 3 }).length).toBeGreaterThan(
-      1,
-    );
+    ).toEqual(['Bellerive']);
+    expect(
+      within(screen.getByLabelText('Show')).getAllByRole('option').length,
+    ).toBe(producersFixture.length + 1);
   });
 
   it('offers All producers first, then producers alphabetically', () => {
@@ -118,6 +147,60 @@ describe('WineSection catalog', () => {
     expect(options.slice(1)).toEqual(
       [...options.slice(1)].sort((a, b) => a.localeCompare(b)),
     );
+  });
+
+  it('keeps an unknown producer as the selected option', () => {
+    render(<Harness policy="strict" wines={[]} initialProducer="Nobody" />);
+    expect(screen.getByLabelText('Show')).toHaveValue('Nobody');
+    expect(
+      within(screen.getByLabelText('Show')).getAllByRole('option')[1],
+    ).toHaveTextContent('Nobody');
+  });
+
+  it('says no wines match the producer and offers all producers', async () => {
+    const user = userEvent.setup();
+    render(<Harness policy="strict" wines={[]} initialProducer="Nobody" />);
+    expect(screen.getByText(/No wines match/)).toHaveTextContent(
+      'No wines match the producer “Nobody”.',
+    );
+    expect(
+      screen.queryByRole('button', { name: 'Clear search' }),
+    ).not.toBeInTheDocument();
+    await user.click(
+      screen.getByRole('button', { name: 'Show all producers' }),
+    );
+    expect(screen.getByLabelText('Show')).toHaveValue('');
+  });
+
+  it('names the search and the producer together, with both buttons', () => {
+    render(
+      <Harness
+        policy="strict"
+        wines={[]}
+        query="zzz"
+        initialProducer="Nobody"
+      />,
+    );
+    expect(screen.getByText(/No wines match/)).toHaveTextContent(
+      'No wines match “zzz” from the producer “Nobody”.',
+    );
+    expect(screen.getByRole('button', { name: 'Clear search' })).toBeVisible();
+    expect(
+      screen.getByRole('button', { name: 'Show all producers' }),
+    ).toBeVisible();
+  });
+
+  it('falls back to the current producer and a note when the list failed', () => {
+    render(
+      <Harness policy="strict" producers={null} initialProducer="Bellerive" />,
+    );
+    expect(
+      screen.getByText('The producer list could not be loaded.'),
+    ).toBeVisible();
+    const options = within(screen.getByLabelText('Show'))
+      .getAllByRole('option')
+      .map((o) => o.textContent);
+    expect(options).toEqual(['All producers', 'Bellerive']);
   });
 
   it('shows the empty state when there are no wines', () => {

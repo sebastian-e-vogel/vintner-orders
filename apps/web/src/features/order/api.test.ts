@@ -3,6 +3,7 @@ import {
   getCustomer,
   searchCustomers,
   getLastTime,
+  getProducers,
   getRecentWines,
   getWines,
   postOrderRequest,
@@ -64,6 +65,24 @@ describe('getWines', () => {
     );
   });
 
+  it('sends producer, encoded, together with q', async () => {
+    respond(page([wine]));
+    await getWines({ q: 'pinot', producer: 'Domaine Aubert & Fils' });
+    expect(fetchMock).toHaveBeenCalledWith(
+      'http://api.test/wines?limit=50&q=pinot&producer=Domaine+Aubert+%26+Fils',
+      expect.anything(),
+    );
+  });
+
+  it('sends no producer when it is empty', async () => {
+    respond(page([wine]));
+    await getWines({ producer: '' });
+    expect(fetchMock).toHaveBeenCalledWith(
+      'http://api.test/wines?limit=50',
+      expect.anything(),
+    );
+  });
+
   it('returns an empty list', async () => {
     respond(page([]));
     await expect(getWines()).resolves.toEqual([]);
@@ -119,6 +138,27 @@ describe.each([
   ])('rejects a malformed response: %s', async (_case, body) => {
     respond(body);
     await expect(read()).rejects.toThrow();
+  });
+});
+
+describe('getProducers', () => {
+  it('reads the producer names and never caches', async () => {
+    respond(['Bellerive', 'Domaine Aubert']);
+    await expect(getProducers()).resolves.toEqual([
+      'Bellerive',
+      'Domaine Aubert',
+    ]);
+    expect(fetchMock).toHaveBeenCalledWith(
+      'http://api.test/wines/producers',
+      expect.objectContaining({ cache: 'no-store' }),
+    );
+  });
+
+  it('rejects on a failed status or a malformed body', async () => {
+    respond({}, 500);
+    await expect(getProducers()).rejects.toThrow('500');
+    respond({ producers: [] });
+    await expect(getProducers()).rejects.toThrow();
   });
 });
 

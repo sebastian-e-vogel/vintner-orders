@@ -1,24 +1,25 @@
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { customersFixture } from './testData';
-import { winesFixture } from './testData';
+import { customersFixture, producersFixture, winesFixture } from './testData';
 import type { InventoryPolicy } from '@/lib/inventoryPolicy';
 import { NewOrderDraft } from './NewOrderDraft';
 import type { OnSave, SaveResult } from './saveResult';
 
 const replace = vi.fn();
 const refresh = vi.fn();
+let currentSearch = '';
 Element.prototype.scrollIntoView = vi.fn();
 window.matchMedia = vi.fn(() => ({ matches: false })) as never;
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ replace, refresh }),
-  useSearchParams: () => new URLSearchParams(),
+  useSearchParams: () => new URLSearchParams(currentSearch),
 }));
 
 beforeEach(() => {
   replace.mockClear();
   refresh.mockClear();
+  currentSearch = '';
 });
 
 const [bellavista] = customersFixture;
@@ -45,6 +46,8 @@ function setup(
     <NewOrderDraft
       customer={customersFixture.find(({ id }) => id === customerId) ?? null}
       wines={winesFixture}
+      producers={producersFixture}
+      producer=""
       query=""
       winesFailed={false}
       recentWines={[]}
@@ -272,6 +275,17 @@ describe('outcomes', () => {
     expect(screen.getByLabelText('Customer')).toHaveFocus();
   });
 
+  it('saved: the draft clears but the search and producer stay in the URL', async () => {
+    currentSearch = `customer=${bellavista.id}&q=pinot&producer=Domaine+Aubert`;
+    const user = setup(vi.fn<OnSave>().mockResolvedValue(saved));
+    await openReview(user);
+    await user.click(saveButton());
+    await screen.findByText('Request saved');
+    expect(replace).toHaveBeenCalledWith('/?q=pinot&producer=Domaine+Aubert', {
+      scroll: false,
+    });
+  });
+
   it('saved: closing with Esc leaves the form empty', async () => {
     const user = setup(vi.fn<OnSave>().mockResolvedValue(saved));
     await openReview(user);
@@ -409,6 +423,8 @@ describe('outcomes', () => {
     const onSave = vi.fn<OnSave>().mockResolvedValue(saved);
     const props = {
       customer: bellavista,
+      producers: producersFixture,
+      producer: '',
       query: '',
       winesFailed: false,
       recentWines: [],
