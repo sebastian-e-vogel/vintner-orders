@@ -11,7 +11,10 @@ const replace = vi.fn();
 const refresh = vi.fn();
 Element.prototype.scrollIntoView = vi.fn();
 window.matchMedia = vi.fn(() => ({ matches: false })) as never;
-vi.mock('next/navigation', () => ({ useRouter: () => ({ replace, refresh }) }));
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ replace, refresh }),
+  useSearchParams: () => new URLSearchParams(),
+}));
 
 beforeEach(() => {
   replace.mockClear();
@@ -42,6 +45,8 @@ function setup(
     <NewOrderDraft
       customer={customersFixture.find(({ id }) => id === customerId) ?? null}
       wines={winesFixture}
+      query=""
+      winesFailed={false}
       recentWines={[]}
       policy={policy}
       lastTime={null}
@@ -404,6 +409,8 @@ describe('outcomes', () => {
     const onSave = vi.fn<OnSave>().mockResolvedValue(saved);
     const props = {
       customer: bellavista,
+      query: '',
+      winesFailed: false,
       recentWines: [],
       policy: 'strict' as InventoryPolicy,
       lastTime: null,

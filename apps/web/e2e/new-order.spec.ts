@@ -120,3 +120,45 @@ test('a double submit saves one request', async ({ page }) => {
   ).toBeVisible();
   expect(await savedCount(page)).toBe(before + 1);
 });
+
+test('searching wines keeps the draft, and the search survives a reload', async ({
+  page,
+}) => {
+  await page.goto('/');
+  const search = page.getByLabel('Search name or SKU');
+  const panel = page.getByRole('complementary', { name: 'This request' });
+  await page.locator(`#quantity-${wineIds.inStock}`).fill('4');
+  await expect(panel).toContainText('Rosso del Colle');
+
+  // Under 3 characters: a hint, and nothing is sent.
+  await search.fill('ri');
+  await expect(page.getByText('Type at least 3 characters')).toBeVisible();
+  await expect(page).not.toHaveURL(/q=/);
+
+  await search.fill('riesling');
+  await expect(page).toHaveURL(/q=riesling/);
+  await expect(search).toBeFocused();
+  await expect(page.getByText('Showing 1–2')).toBeVisible();
+  await expect(page.locator(`#quantity-${wineIds.inStock}`)).toHaveCount(0);
+  await expect(panel).toContainText('Rosso del Colle');
+
+  // The first quantity is one Tab past the producer select.
+  await page.keyboard.press('Tab');
+  await expect(page.getByLabel('Show')).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(
+    page
+      .getByRole('textbox', { name: /Quantity for Fjordhaug Vinhus/ })
+      .first(),
+  ).toBeFocused();
+
+  await page.reload();
+  await expect(search).toHaveValue('riesling');
+  await expect(page.getByText('Showing 1–2')).toBeVisible();
+
+  await search.fill('zzzzz');
+  await expect(page.getByText(/No wines match/)).toBeVisible();
+  await page.getByRole('button', { name: 'Clear search' }).click();
+  await expect(search).toHaveValue('');
+  await expect(page).not.toHaveURL(/q=/);
+});

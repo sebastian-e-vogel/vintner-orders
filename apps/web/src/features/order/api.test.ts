@@ -46,12 +46,21 @@ afterEach(() => {
 describe('getWines', () => {
   const page = (items: unknown[]) => ({ items, nextCursor: null });
 
-  it('reads the first page of 100 and never caches', async () => {
+  it('reads the first page of 50 and never caches', async () => {
     respond(page([wine]));
     await expect(getWines()).resolves.toEqual([wine]);
     expect(fetchMock).toHaveBeenCalledWith(
-      'http://api.test/wines?limit=100',
+      'http://api.test/wines?limit=50',
       expect.objectContaining({ cache: 'no-store' }),
+    );
+  });
+
+  it('sends q, encoded', async () => {
+    respond(page([wine]));
+    await getWines({ q: 'pinot noir' });
+    expect(fetchMock).toHaveBeenCalledWith(
+      'http://api.test/wines?limit=50&q=pinot+noir',
+      expect.anything(),
     );
   });
 

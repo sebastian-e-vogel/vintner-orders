@@ -8,6 +8,7 @@ import {
   getRecentWines,
   getWines,
 } from '@/features/order/api';
+import { validQuery } from '@/features/order/searchQuery';
 import { getInventoryPolicy } from '@/features/settings/api';
 
 type HomeProps = {
@@ -16,13 +17,16 @@ type HomeProps = {
 
 export default async function Home({ searchParams }: HomeProps) {
   await connection();
-  const [{ customer: customerParam }, { policy }, wines, recentWines] =
-    await Promise.all([
-      searchParams,
-      getInventoryPolicy(),
-      getWines(),
-      getRecentWines(),
-    ]);
+  const { customer: customerParam, q: qParam } = await searchParams;
+  // A repeated ?q= is treated as no search. One shorter than 3 characters is
+  // kept for the input but not sent, since the API would answer 400.
+  const query = typeof qParam === 'string' ? qParam.trim() : '';
+  const [{ policy }, wines, recentWines] = await Promise.all([
+    getInventoryPolicy(),
+    // null when the wines fail, so the draft and the search input stay on screen.
+    getWines({ q: validQuery(query) }).catch(() => null),
+    getRecentWines(),
+  ]);
   // A repeated ?customer= is treated as no customer.
   const customer =
     typeof customerParam === 'string' ? await getCustomer(customerParam) : null;
@@ -37,7 +41,9 @@ export default async function Home({ searchParams }: HomeProps) {
       </p>
       <NewOrderDraft
         customer={customer}
-        wines={wines}
+        wines={wines ?? []}
+        query={query}
+        winesFailed={wines === null}
         recentWines={recentWines}
         policy={policy}
         lastTime={lastTime}
