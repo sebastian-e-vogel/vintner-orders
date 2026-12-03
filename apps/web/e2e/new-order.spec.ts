@@ -162,3 +162,35 @@ test('searching wines keeps the draft, and the search survives a reload', async 
   await expect(search).toHaveValue('');
   await expect(page).not.toHaveURL(/q=/);
 });
+
+test('filtering wines by producer keeps the draft, and the filter survives a reload', async ({
+  page,
+}) => {
+  await page.goto('/');
+  const show = page.getByLabel('Show');
+  const panel = page.getByRole('complementary', { name: 'This request' });
+  await page.locator(`#quantity-${wineIds.inStock}`).fill('4');
+  await expect(panel).toContainText('Rosso del Colle');
+
+  await show.selectOption('Fjordhaug Vinhus');
+  await expect(page).toHaveURL(/producer=Fjordhaug\+Vinhus/);
+  await expect(page.getByRole('heading', { level: 3 })).toHaveText([
+    'Fjordhaug Vinhus',
+  ]);
+  await expect(page.locator(`#quantity-${wineIds.inStock}`)).toHaveCount(0);
+  await expect(panel).toContainText('Rosso del Colle');
+
+  await page.reload();
+  await expect(show).toHaveValue('Fjordhaug Vinhus');
+  await expect(page.getByRole('heading', { level: 3 })).toHaveText([
+    'Fjordhaug Vinhus',
+  ]);
+
+  await show.selectOption('');
+  await expect(page).not.toHaveURL(/producer=/);
+  await expect(page.locator(`#quantity-${wineIds.inStock}`)).toHaveValue('4');
+
+  await page.goto('/?producer=Nobody');
+  await expect(page.getByText(/No wines match/)).toBeVisible();
+  await expect(show).toHaveValue('Nobody');
+});
