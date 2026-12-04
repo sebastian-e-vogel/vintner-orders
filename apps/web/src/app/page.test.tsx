@@ -146,6 +146,31 @@ describe('Home page', () => {
     expect(screen.getByLabelText('Show')).toHaveValue(' Bellerive ');
   });
 
+  it('asks the API for ?sku= and tells which SKU is shown', async () => {
+    vi.mocked(getWines).mockClear();
+    await renderHome({ sku: 'AUB-PN-21-750' });
+    expect(getWines).toHaveBeenCalledWith({
+      q: undefined,
+      producer: undefined,
+      sku: 'AUB-PN-21-750',
+      cursor: undefined,
+    });
+    expect(screen.getByText('Showing AUB-PN-21-750')).toBeVisible();
+  });
+
+  it.each([
+    ['repeated', { sku: ['A', 'B'] }],
+    ['empty', { sku: '' }],
+  ])('does not send a %s sku', async (_, params) => {
+    vi.mocked(getWines).mockClear();
+    await renderHome(params);
+    expect(getWines).toHaveBeenCalledWith({
+      q: undefined,
+      producer: undefined,
+      cursor: undefined,
+    });
+  });
+
   it.each([
     ['repeated', { producer: ['Bellerive', 'Domaine Aubert'] }],
     ['empty', { producer: '' }],

@@ -10,6 +10,7 @@ import { focusAtStart } from './focusHelpers';
 import { InvalidWineCursor } from './InvalidWineCursor';
 import { NoWinesMatch } from './NoWinesMatch';
 import { ProducerGroupCard } from './ProducerGroupCard';
+import { SkuNote } from './SkuNote';
 import { validQuery } from './searchQuery';
 import { useWineSearch } from './useWineSearch';
 import { WineSearch } from './WineSearch';
@@ -33,6 +34,8 @@ type WineSectionProps = {
   statusMessage: string;
   // The ?q= from the URL as typed, and whether a new search is loading.
   query: string;
+  // The ?sku= from the URL, or '' when the page is not narrowed to one wine.
+  sku?: string;
   isSearching: boolean;
   // True when the wines could not be loaded.
   hasError: boolean;
@@ -45,6 +48,7 @@ type WineSectionProps = {
   // Called with the trimmed text once typing stops; '' clears the search.
   onSearchChange: (query: string) => void;
   onProducerChange: (producer: string) => void;
+  onShowAllWines: () => void;
   onQuantityChange: (wineId: string, quantityText: string) => void;
 };
 
@@ -59,6 +63,7 @@ export function WineSection({
   lastTimeQuantities,
   statusMessage,
   query,
+  sku = '',
   isSearching,
   hasError,
   producers,
@@ -67,6 +72,7 @@ export function WineSection({
   goTo,
   onSearchChange,
   onProducerChange,
+  onShowAllWines,
   onQuantityChange,
 }: WineSectionProps) {
   // The page a pager link opened: the list takes focus once that page shows.
@@ -134,6 +140,13 @@ export function WineSection({
           </p>
         )}
       </div>
+      {sku && !hasError && (
+        <SkuNote
+          sku={sku}
+          found={groups.length > 0}
+          onShowAll={onShowAllWines}
+        />
+      )}
       <p role="status" className="text-sm">
         {statusMessage}
       </p>
@@ -147,7 +160,7 @@ export function WineSection({
           onClick={() => setFocusCursor('')}
         />
       ) : groups.length === 0 ? (
-        activeQuery || activeProducer ? (
+        sku ? null : activeQuery || activeProducer ? (
           <NoWinesMatch
             query={activeQuery}
             producer={activeProducer}

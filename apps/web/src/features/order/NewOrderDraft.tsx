@@ -35,6 +35,8 @@ type NewOrderDraftProps = {
   invalidCursor?: boolean;
   // The ?q= as typed, shown in the search input.
   query: string;
+  // The ?sku= as given, or '' when the page is not narrowed to one wine.
+  sku?: string;
   // The producer names from the API, or null when that list failed.
   producers: string[] | null;
   // The ?producer= as given, or '' for all producers.
@@ -66,6 +68,7 @@ export function NewOrderDraft({
   producers,
   producer,
   query,
+  sku = '',
   winesFailed,
   recentWines,
   policy,
@@ -145,6 +148,7 @@ export function NewOrderDraft({
       router.replace(
         urlWith(searchParams, {
           q: nextQuery,
+          sku: null,
           cursor: null,
           customer: chosenCustomer?.id ?? null,
         }),
@@ -155,34 +159,57 @@ export function NewOrderDraft({
 
   const isOnPage = (wineId: string) => wines.some(({ id }) => id === wineId);
 
-  function announceOffPage(wineId: string) {
-    const wine = [
+  function findWine(wineId: string) {
+    return [
       ...wines,
       ...recentWines,
       ...Object.values(lines).map((line) => line.wine),
       ...(lastTime?.items ?? []).map((item) => item.wine),
     ].find(({ id }) => id === wineId);
-    // TODO(#102): jump to the off-page wine via ?sku=
-    setAddMessage(
-      `${wine ? describeWine(wine) : 'This wine'} is not in the wines shown. ${producer ? 'Show all producers or search' : 'Search'} for its name or SKU.`,
-    );
+  }
+
+  function showAllWines() {
+    setGoTo(undefined);
+    startSearch(() => {
+      router.replace(
+        urlWith(searchParams, {
+          sku: null,
+          cursor: null,
+          customer: chosenCustomer?.id ?? null,
+        }),
+        { scroll: false },
+      );
+    });
   }
 
   // Moves the rep to the first wine's quantity and highlights all of them. Focus is
-  // applied by the row once it renders. A wine that is not on the page is skipped.
+  // applied by the row once it renders. If any wine is off the page, the page is
+  // narrowed to the first one with ?sku=, and only that row is highlighted.
   function goToWines(allIds: string[]) {
-    const wineIds = allIds.filter(isOnPage);
-    if (wineIds.length === 0) return;
-    // TODO(#102): a wine hidden by the producer filter is skipped here; jump to it instead.
+    const first = allIds[0] === undefined ? undefined : findWine(allIds[0]);
+    if (!first) return;
+    const offPage = !allIds.every(isOnPage);
     setGoTo((previous) => ({
-      wineId: wineIds[0],
-      highlightIds: wineIds,
+      wineId: first.id,
+      highlightIds: offPage ? [first.id] : allIds,
       token: (previous?.token ?? 0) + 1,
     }));
+    if (!offPage) return;
+    startSearch(() => {
+      router.replace(
+        urlWith(searchParams, {
+          sku: first.sku,
+          q: null,
+          producer: null,
+          cursor: null,
+          customer: chosenCustomer?.id ?? null,
+        }),
+        { scroll: false },
+      );
+    });
   }
 
   function handleGoToLine(wineId: string) {
-    if (!isOnPage(wineId)) return announceOffPage(wineId);
     setAddMessage('');
     goToWines([wineId]);
   }
@@ -283,6 +310,7 @@ export function NewOrderDraft({
       router.replace(
         urlWith(searchParams, {
           producer: next || null,
+          sku: null,
           cursor: null,
           customer: chosenCustomer?.id ?? null,
         }),
@@ -338,8 +366,8 @@ export function NewOrderDraft({
 
   // Picking a recent wine only moves the rep to its quantity: the line appears once they type.
   function handleRecentPick(wineId: string) {
-    const wine = wines.find(({ id }) => id === wineId);
-    if (!wine) return announceOffPage(wineId);
+    const wine = findWine(wineId);
+    if (!wine) return;
     const name = describeWine(wine);
     if (lines[wineId] !== undefined) {
       setAddMessage('');
@@ -399,6 +427,7 @@ export function NewOrderDraft({
         <div className="min-w-0 min-[860px]:col-start-1 min-[860px]:row-start-2 min-[1240px]:col-start-2 min-[1240px]:row-start-1">
           <LockGroup isLocked={isLocked}>
             <WineSection
+              key={sku}
               wines={wines}
               cursor={searchParams.get('cursor') ?? ''}
               nextCursor={nextCursor}
@@ -414,6 +443,7 @@ export function NewOrderDraft({
               lastTimeQuantities={lastTimeQuantities}
               statusMessage={addMessage}
               query={query}
+              sku={sku}
               isSearching={isSearching}
               hasError={winesFailed}
               producers={producers}
@@ -421,6 +451,7 @@ export function NewOrderDraft({
               producerRef={producerRef}
               goTo={goTo}
               onSearchChange={handleSearchChange}
+              onShowAllWines={showAllWines}
               onProducerChange={handleProducerChange}
               onQuantityChange={handleQuantityChange}
             />
