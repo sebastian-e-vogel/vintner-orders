@@ -43,19 +43,22 @@ export type WinesResult =
   | { status: 'ok'; wines: Wine[]; nextCursor: string | null }
   | { status: 'invalid-cursor' };
 
-// One page of 50. `q` (3+ characters) matches name and SKU; `producer` is exact.
+// One page of 50. `q` (3+ characters) matches name and SKU; `producer` and `sku` are exact.
 export async function getWines({
   q,
   producer,
+  sku,
   cursor,
 }: {
   q?: string;
   producer?: string;
+  sku?: string;
   cursor?: string;
 } = {}): Promise<WinesResult> {
   const params = new URLSearchParams({ limit: '50' });
   if (q) params.set('q', q);
   if (producer) params.set('producer', producer);
+  if (sku) params.set('sku', sku);
   if (cursor) params.set('cursor', cursor);
   try {
     const { items, nextCursor } = await apiFetch(
