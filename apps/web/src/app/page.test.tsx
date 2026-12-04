@@ -26,7 +26,11 @@ vi.mock('@/features/order/api', () => ({
     async (id: string) =>
       customers.find((customer) => customer.id === id) ?? null,
   ),
-  getWines: vi.fn(async () => wines),
+  getWines: vi.fn(async () => ({
+    status: 'ok' as const,
+    wines,
+    nextCursor: null as string | null,
+  })),
   getProducers: vi.fn(async () => producersFixture),
   getRecentWines: vi.fn(async () => wines.slice(0, 2)),
   getLastTime: vi.fn(async () => null),
@@ -89,7 +93,11 @@ describe('Home page', () => {
   });
 
   it('shows the empty states when the API has no data', async () => {
-    vi.mocked(getWines).mockResolvedValueOnce([]);
+    vi.mocked(getWines).mockResolvedValueOnce({
+      status: 'ok',
+      wines: [],
+      nextCursor: null,
+    });
     vi.mocked(getRecentWines).mockResolvedValueOnce([]);
     await renderHome({});
     expect(screen.getByText('No wines to show.')).toBeVisible();
@@ -106,7 +114,11 @@ describe('Home page', () => {
   it('asks the API for the search from ?q= and shows it in the input', async () => {
     vi.mocked(getWines).mockClear();
     await renderHome({ q: ' pinot ' });
-    expect(getWines).toHaveBeenCalledWith({ q: 'pinot', producer: undefined });
+    expect(getWines).toHaveBeenCalledWith({
+      q: 'pinot',
+      producer: undefined,
+      cursor: undefined,
+    });
     expect(screen.getByLabelText('Search name or SKU')).toHaveValue('pinot');
   });
 
@@ -119,6 +131,7 @@ describe('Home page', () => {
     expect(getWines).toHaveBeenCalledWith({
       q: undefined,
       producer: undefined,
+      cursor: undefined,
     });
   });
 
@@ -128,6 +141,7 @@ describe('Home page', () => {
     expect(getWines).toHaveBeenCalledWith({
       q: undefined,
       producer: ' Bellerive ',
+      cursor: undefined,
     });
     expect(screen.getByLabelText('Show')).toHaveValue(' Bellerive ');
   });
@@ -141,6 +155,7 @@ describe('Home page', () => {
     expect(getWines).toHaveBeenCalledWith({
       q: undefined,
       producer: undefined,
+      cursor: undefined,
     });
   });
 
@@ -161,6 +176,26 @@ describe('Home page', () => {
       screen.getByText('The producer list could not be loaded.'),
     ).toBeVisible();
     expect(screen.getByLabelText('Show')).toHaveValue('Bellerive');
+  });
+
+  it('asks for the page of ?cursor=, and the first one of a repeated cursor', async () => {
+    vi.mocked(getWines).mockClear();
+    await renderHome({ cursor: ['c1', 'c2'] });
+    expect(getWines).toHaveBeenCalledWith({
+      q: undefined,
+      producer: undefined,
+      cursor: 'c1',
+    });
+  });
+
+  it('shows a way back when the cursor is bad or expired', async () => {
+    vi.mocked(getWines).mockResolvedValueOnce({ status: 'invalid-cursor' });
+    await renderHome({ cursor: 'gone' });
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'This page of wines is not available',
+    );
+    expect(screen.getByRole('link', { name: 'Back to first' })).toBeVisible();
+    expect(screen.getByLabelText('Search name or SKU')).toBeVisible();
   });
 
   it('shows an inline error when the wines fail, keeping the rest of the page', async () => {

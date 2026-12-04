@@ -7,7 +7,7 @@ import {
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import type { InventoryPolicy } from '@/lib/inventoryPolicy';
 import { producersFixture, winesFixture } from './testData';
 import { allProducers, WineSection } from './WineSection';
@@ -21,6 +21,9 @@ function Harness({
   initialProducer = allProducers,
   isSearching = false,
   hasError = false,
+  cursor = '',
+  nextCursor = null,
+  invalidCursor = false,
   onSearchChange = () => {},
 }: {
   policy: InventoryPolicy;
@@ -30,6 +33,9 @@ function Harness({
   initialProducer?: string;
   isSearching?: boolean;
   hasError?: boolean;
+  cursor?: string;
+  nextCursor?: string | null;
+  invalidCursor?: boolean;
   onSearchChange?: (query: string) => void;
 }) {
   const [lines, setLines] = useState<Record<string, string>>({});
@@ -37,6 +43,10 @@ function Harness({
   return (
     <WineSection
       wines={wines}
+      cursor={cursor}
+      nextCursor={nextCursor}
+      invalidCursor={invalidCursor}
+      pageHref={(next) => (next ? `/?cursor=${next}` : '/')}
       lines={lines}
       policy={policy}
       lastTimeQuantities={{}}
@@ -105,6 +115,10 @@ describe('WineSection catalog', () => {
     render(
       <WineSection
         wines={winesFixture}
+        cursor=""
+        nextCursor={null}
+        invalidCursor={false}
+        pageHref={() => '/'}
         lines={{}}
         policy="strict"
         lastTimeQuantities={{}}
@@ -343,7 +357,67 @@ describe('WineSection search', () => {
 
   it('shows the count of the wines on the page', () => {
     render(<Harness policy="strict" wines={winesFixture.slice(0, 3)} />);
-    expect(screen.getByText('Showing 1–3')).toBeVisible();
+    expect(screen.getByText('Showing 3 wines')).toBeVisible();
+  });
+
+  it('links to the next page only when there is one, and to the first only after the first', () => {
+    const { rerender } = render(<Harness policy="strict" nextCursor="w9" />);
+    expect(screen.getByRole('link', { name: 'Next 50' })).toHaveAttribute(
+      'href',
+      '/?cursor=w9',
+    );
+    expect(
+      screen.queryByRole('link', { name: 'Back to first' }),
+    ).not.toBeInTheDocument();
+    rerender(<Harness policy="strict" cursor="w9" />);
+    expect(
+      screen.queryByRole('link', { name: 'Next 50' }),
+    ).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Back to first' })).toHaveAttribute(
+      'href',
+      '/',
+    );
+  });
+
+  it('has no pager on a single first page', () => {
+    render(<Harness policy="strict" />);
+    expect(screen.queryByRole('navigation')).not.toBeInTheDocument();
+  });
+
+  it('moves focus to the list once the page the pager opened shows', async () => {
+    const scrollIntoView = vi.fn();
+    const original = window.HTMLElement.prototype.scrollIntoView;
+    window.HTMLElement.prototype.scrollIntoView = scrollIntoView;
+    onTestFinished(() => {
+      window.HTMLElement.prototype.scrollIntoView = original;
+    });
+    const user = userEvent.setup();
+    const { rerender } = render(<Harness policy="strict" nextCursor="w9" />);
+    await user.click(screen.getByRole('link', { name: 'Next 50' }));
+    rerender(<Harness policy="strict" cursor="w9" />);
+    const list = screen.getByText(/^Showing/).parentElement;
+    expect(list).toHaveFocus();
+    expect(scrollIntoView).toHaveBeenCalledWith({ block: 'start' });
+    expect(scrollIntoView.mock.contexts.at(-1)).toBe(list);
+  });
+
+  it('does not take focus when the page changes some other way', () => {
+    const { rerender } = render(<Harness policy="strict" nextCursor="w9" />);
+    rerender(<Harness policy="strict" cursor="w9" />);
+    expect(screen.getByText(/^Showing/).parentElement).not.toHaveFocus();
+    expect(document.body).toHaveFocus();
+  });
+
+  it('shows a way back instead of the list for a bad cursor', () => {
+    render(<Harness policy="strict" wines={[]} cursor="gone" invalidCursor />);
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'This page of wines is not available',
+    );
+    expect(screen.getByRole('link', { name: 'Back to first' })).toHaveAttribute(
+      'href',
+      '/',
+    );
+    expect(screen.queryByText('No wines to show.')).not.toBeInTheDocument();
   });
 
   it('keeps the input and its text while a new search loads', () => {

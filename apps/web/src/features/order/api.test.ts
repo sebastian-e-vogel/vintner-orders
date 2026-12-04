@@ -49,11 +49,37 @@ describe('getWines', () => {
 
   it('reads the first page of 50 and never caches', async () => {
     respond(page([wine]));
-    await expect(getWines()).resolves.toEqual([wine]);
+    await expect(getWines()).resolves.toEqual({
+      status: 'ok',
+      wines: [wine],
+      nextCursor: null,
+    });
     expect(fetchMock).toHaveBeenCalledWith(
       'http://api.test/wines?limit=50',
       expect.objectContaining({ cache: 'no-store' }),
     );
+  });
+
+  it('sends the cursor and returns the next one', async () => {
+    respond({ items: [wine], nextCursor: wine.id });
+    await expect(getWines({ cursor: wine.id })).resolves.toEqual({
+      status: 'ok',
+      wines: [wine],
+      nextCursor: wine.id,
+    });
+    expect(fetchMock).toHaveBeenCalledWith(
+      `http://api.test/wines?limit=50&cursor=${wine.id}`,
+      expect.anything(),
+    );
+  });
+
+  it('turns a 400 with a cursor into invalid-cursor, but not without one', async () => {
+    respond({ error: 'invalid_request' }, 400);
+    await expect(getWines({ cursor: 'gone' })).resolves.toEqual({
+      status: 'invalid-cursor',
+    });
+    respond({ error: 'invalid_request' }, 400);
+    await expect(getWines()).rejects.toThrow();
   });
 
   it('sends q, encoded', async () => {
@@ -85,7 +111,7 @@ describe('getWines', () => {
 
   it('returns an empty list', async () => {
     respond(page([]));
-    await expect(getWines()).resolves.toEqual([]);
+    await expect(getWines()).resolves.toMatchObject({ wines: [] });
   });
 
   it.each([
