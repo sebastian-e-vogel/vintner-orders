@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-export const roleSchema = z.enum(['rep', 'admin']);
+export const roleSchema = z.enum(['sales_rep', 'admin']);
 export type Role = z.infer<typeof roleSchema>;
 
 // Emails are compared lowercase and trimmed everywhere (sign-in, seeds, throttling).

@@ -119,7 +119,7 @@ describe('development seed', () => {
 
     expect(users.map(({ email, role }) => ({ email, role }))).toEqual([
       { email: 'admin@vintner.example', role: 'admin' },
-      { email: 'marta.lindqvist@vintner.example', role: 'rep' },
+      { email: 'marta.lindqvist@vintner.example', role: 'sales_rep' },
     ]);
     expect(users[0].sales_rep_id).toBeNull();
     expect(users[1].sales_rep_id).toBe('a1000000-0000-4000-8000-000000000001');

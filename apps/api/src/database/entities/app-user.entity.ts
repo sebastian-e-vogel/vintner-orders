@@ -12,10 +12,10 @@ import { SalesRep } from './sales-rep.entity.js';
 
 // `user` is reserved in Postgres, hence the table name.
 @Entity('app_user')
-@Check('CHK_app_user_role', `"role" IN ('rep', 'admin')`)
+@Check('CHK_app_user_role', `"role" IN ('sales_rep', 'admin')`)
 @Check(
   'CHK_app_user_rep_has_sales_rep',
-  `("role" = 'rep') = ("sales_rep_id" IS NOT NULL)`,
+  `("role" = 'sales_rep') = ("sales_rep_id" IS NOT NULL)`,
 )
 export class AppUser {
   @PrimaryGeneratedColumn('uuid')
@@ -31,7 +31,7 @@ export class AppUser {
   passwordHash: string;
 
   @Column({ type: 'varchar' })
-  role: 'rep' | 'admin';
+  role: 'sales_rep' | 'admin';
 
   @ManyToOne(() => SalesRep, { nullable: true, onDelete: 'RESTRICT' })
   @JoinColumn({ name: 'sales_rep_id' })

@@ -20,7 +20,7 @@ describe('auth schemas', () => {
     expect(signInBodySchema.safeParse(body).success).toBe(false);
   });
 
-  it.each(['rep', 'admin'])('accepts role %s', (role) => {
+  it.each(['sales_rep', 'admin'])('accepts role %s', (role) => {
     expect(roleSchema.parse(role)).toBe(role);
   });
 

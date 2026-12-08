@@ -61,15 +61,15 @@ describe('session store and app_user constraints', () => {
     it('accepts a rep with a sales rep and an admin without one', async () => {
       const rep = await newRep();
       await expect(
-        newUser({ role: 'rep', salesRepId: rep.id }),
+        newUser({ role: 'sales_rep', salesRepId: rep.id }),
       ).resolves.toBeDefined();
       await expect(newUser({ role: 'admin' })).resolves.toBeDefined();
     });
 
     it('rejects a rep without a sales rep', async () => {
-      await expect(newUser({ role: 'rep', salesRepId: null })).rejects.toThrow(
-        /CHK_app_user_rep_has_sales_rep/,
-      );
+      await expect(
+        newUser({ role: 'sales_rep', salesRepId: null }),
+      ).rejects.toThrow(/CHK_app_user_rep_has_sales_rep/);
     });
 
     it('rejects an admin with a sales rep', async () => {
@@ -89,11 +89,11 @@ describe('session store and app_user constraints', () => {
       const rep = await newRep();
       await newUser({
         email: 'dup@x.example',
-        role: 'rep',
+        role: 'sales_rep',
         salesRepId: rep.id,
       });
       await expect(
-        newUser({ role: 'rep', salesRepId: rep.id }),
+        newUser({ role: 'sales_rep', salesRepId: rep.id }),
       ).rejects.toThrow(/unique/i);
       await expect(newUser({ email: 'dup@x.example' })).rejects.toThrow(
         /unique/i,

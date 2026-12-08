@@ -214,7 +214,9 @@ describe('scale seed', () => {
       await dataSource.query(
         'SELECT role, sales_rep_id FROM app_user ORDER BY role',
       );
-    expect(users.filter((u) => u.role === 'rep')).toHaveLength(tiny.salesReps);
+    expect(users.filter((u) => u.role === 'sales_rep')).toHaveLength(
+      tiny.salesReps,
+    );
     expect(users.filter((u) => u.role === 'admin')).toHaveLength(1);
     expect(
       await dataSource.query('SELECT DISTINCT password_hash FROM app_user'),

@@ -10,14 +10,14 @@ export const testPasswordHasher = new PasswordHasher({ logN: 10 });
 
 export const TEST_PASSWORD = 'correct horse battery staple';
 
-/** A user (a rep with its own sales rep, or an admin) and a valid session cookie for it. */
+/** A user (a sales_rep user with its own sales rep, or an admin) and a valid session cookie for it. */
 export async function createUserWithSession(
   app: INestApplication,
-  { role = 'rep' }: { role?: 'rep' | 'admin' } = {},
+  { role = 'sales_rep' }: { role?: 'sales_rep' | 'admin' } = {},
 ) {
   const dataSource = app.get<DataSource>(getDataSourceToken());
   const salesRep =
-    role === 'rep'
+    role === 'sales_rep'
       ? await dataSource.getRepository(SalesRep).save({
           name: 'Test Rep',
           email: `rep-${randomUUID()}@test.example`,

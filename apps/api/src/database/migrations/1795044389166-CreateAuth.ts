@@ -5,7 +5,7 @@ export class CreateAuth1795044389166 implements MigrationInterface {
 
   public async up(queryRunner: QueryRunner): Promise<void> {
     await queryRunner.query(
-      `CREATE TABLE "app_user" ("id" uuid NOT NULL DEFAULT gen_random_uuid(), "email" character varying NOT NULL, "name" character varying NOT NULL, "password_hash" character varying NOT NULL, "role" character varying NOT NULL, "sales_rep_id" uuid, CONSTRAINT "UQ_app_user_email" UNIQUE ("email"), CONSTRAINT "CHK_app_user_role" CHECK ("role" IN ('rep', 'admin')), CONSTRAINT "CHK_app_user_rep_has_sales_rep" CHECK (("role" = 'rep') = ("sales_rep_id" IS NOT NULL)), CONSTRAINT "PK_app_user" PRIMARY KEY ("id"))`,
+      `CREATE TABLE "app_user" ("id" uuid NOT NULL DEFAULT gen_random_uuid(), "email" character varying NOT NULL, "name" character varying NOT NULL, "password_hash" character varying NOT NULL, "role" character varying NOT NULL, "sales_rep_id" uuid, CONSTRAINT "UQ_app_user_email" UNIQUE ("email"), CONSTRAINT "CHK_app_user_role" CHECK ("role" IN ('sales_rep', 'admin')), CONSTRAINT "CHK_app_user_rep_has_sales_rep" CHECK (("role" = 'sales_rep') = ("sales_rep_id" IS NOT NULL)), CONSTRAINT "PK_app_user" PRIMARY KEY ("id"))`,
     );
     await queryRunner.query(
       `CREATE UNIQUE INDEX "IDX_39c96495dd3538a4c5fe34d4b4" ON "app_user" ("sales_rep_id")`,

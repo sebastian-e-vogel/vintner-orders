@@ -7,7 +7,7 @@ Phase 3 of the roadmap adds login and roles. Per ADR 0006 the browser never call
 
 ## Decision
 - Library: the official `@nestjs/authentication` (1.0). Passwords use its `PasswordHasher` (scrypt). Sign-in is rate-limited with `@nestjs/throttler`.
-- Roles: `rep` and `admin`, one per user. Users live in `app_user` (`user` is reserved in Postgres): unique lowercase email, name, password hash, role, `sales_rep_id`. Two database constraints: a `rep` has exactly one `sales_rep_id`, an `admin` has none; and `sales_rep_id` is unique, so a rep has at most one user.
+- Roles: `sales_rep` and `admin`, one per user. Users live in `app_user` (`user` is reserved in Postgres): unique lowercase email, name, password hash, role, `sales_rep_id`. Two database constraints: a `sales_rep` has exactly one `sales_rep_id`, an `admin` has none; and `sales_rep_id` is unique, so a rep has at most one user.
 - Users are created only by the seeds. There is no signup, password reset or user management. Every seeded user has the password in `SEED_USER_PASSWORD`; the seeds fail when it is missing. The scale seed hashes it once and shares the hash.
 - Sessions live in Postgres (`app_session`, through a TypeORM `SessionStore`). The table stores the SHA-256 of the token, never the token. Idle timeout 8 h, absolute lifetime 7 days. Deleting a user deletes their sessions.
 - Endpoints: `POST /auth/sign-in` (public), `POST /auth/sign-out` (204), `GET /auth/me`. A wrong password and an unknown email give the same 401 body, and an unknown email costs the same time as a wrong password.

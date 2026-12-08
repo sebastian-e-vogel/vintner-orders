@@ -347,7 +347,7 @@ export async function seedScale(
       ...reps.map((r) => ({
         name: r.name,
         email: r.email,
-        role: 'rep',
+        role: 'sales_rep',
         salesRepId: r.id,
       })),
       {

@@ -53,7 +53,7 @@ describe('Auth (e2e)', () => {
         id: user.id,
         email: user.email,
         name: 'Test User',
-        role: 'rep',
+        role: 'sales_rep',
         salesRepId: user.salesRepId,
       });
       const setCookie = (res.headers['set-cookie'] as unknown as string[])[0];

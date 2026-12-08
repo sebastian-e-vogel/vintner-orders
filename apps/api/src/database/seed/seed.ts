@@ -60,7 +60,7 @@ export async function seedDatabase(dataSource: DataSource, password: string) {
         email: salesRep.email,
         name: salesRep.name,
         passwordHash,
-        role: 'rep',
+        role: 'sales_rep',
         salesRepId: salesRep.id,
       },
       { ...adminUser, passwordHash, role: 'admin', salesRepId: null },
