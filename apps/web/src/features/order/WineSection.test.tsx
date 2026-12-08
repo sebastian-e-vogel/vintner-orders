@@ -10,6 +10,7 @@ import { useState } from 'react';
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import type { InventoryPolicy } from '@/lib/inventoryPolicy';
 import { producersFixture, winesFixture } from './testData';
+import { useWineSearch } from './useWineSearch';
 import { allProducers, WineSection } from './WineSection';
 import type { Wine } from '@vintner/contracts';
 
@@ -40,6 +41,7 @@ function Harness({
 }) {
   const [lines, setLines] = useState<Record<string, string>>({});
   const [producer, setProducer] = useState(initialProducer);
+  const search = useWineSearch(query, onSearchChange);
   return (
     <WineSection
       wines={wines}
@@ -54,7 +56,9 @@ function Harness({
       query={query}
       isSearching={isSearching}
       hasError={hasError}
-      onSearchChange={onSearchChange}
+      searchText={search.text}
+      onSearchTextChange={search.change}
+      onSearchClear={search.clear}
       producers={producers}
       producer={producer}
       onProducerChange={setProducer}
@@ -128,7 +132,9 @@ describe('WineSection catalog', () => {
         hasError={false}
         producers={producersFixture}
         producer=""
-        onSearchChange={() => {}}
+        searchText=""
+        onSearchTextChange={() => {}}
+        onSearchClear={() => {}}
         onProducerChange={onProducerChange}
         onQuantityChange={() => {}}
       />,

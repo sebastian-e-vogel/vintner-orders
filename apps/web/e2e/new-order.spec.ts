@@ -194,3 +194,25 @@ test('filtering wines by producer keeps the draft, and the filter survives a rel
   await expect(page.getByText(/No wines match/)).toBeVisible();
   await expect(show).toHaveValue('Nobody');
 });
+
+test('a recent wine that is off the page opens through ?q=<sku> and takes focus', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await expect(page.locator(`#quantity-${wineIds.inStock}`)).toBeVisible();
+  await page.getByLabel('Search name or SKU').fill('riesling');
+  await expect(page).toHaveURL(/q=riesling/);
+  await expect(page.locator(`#quantity-${wineIds.inStock}`)).toHaveCount(0);
+
+  await page
+    .getByRole('region', { name: 'Your recent wines' })
+    .getByRole('button', { name: /Rosso del Colle/ })
+    .first()
+    .click();
+  await expect(page).toHaveURL(/q=[A-Z0-9-]+/);
+  await expect(page).not.toHaveURL(/q=riesling/);
+  await expect(page.locator(`#quantity-${wineIds.inStock}`)).toBeFocused();
+  await expect(page.getByLabel('Search name or SKU')).toHaveValue(
+    /^[A-Z0-9-]{3,}$/,
+  );
+});
