@@ -16,9 +16,11 @@ type Operation = {
   parameters?: { name: string; in: string }[];
   requestBody?: unknown;
   responses: Record<string, { content?: Record<string, unknown> }>;
+  security?: unknown[];
 };
 type Spec = {
   openapi: string;
+  components?: { securitySchemes?: Record<string, unknown> };
   paths: Record<string, Record<string, Operation>>;
 };
 
@@ -91,14 +93,27 @@ describe('API docs (e2e)', () => {
     expect(operations.map(([name]) => name).sort()).toEqual(registered.sort());
   });
 
+  it('documents the session cookie only on the endpoints that need it', () => {
+    expect(spec.components?.securitySchemes?.['cookie']).toMatchObject({
+      type: 'apiKey',
+      in: 'cookie',
+    });
+    const secured = operations
+      .filter(([, op]) => op.security?.length)
+      .map(([name]) => name);
+    expect(secured.sort()).toEqual(['get /auth/me', 'post /auth/sign-out']);
+  });
+
   // A handler without @ApiResponse still appears in the spec, but with no schema.
+  // A 204 has no body, so it is documented without one.
   it('gives every operation a 2xx response with a schema', () => {
     const missing = operations
       .filter(
         ([, op]) =>
           !Object.entries(op.responses).some(
             ([status, response]) =>
-              status.startsWith('2') && response.content !== undefined,
+              status === '204' ||
+              (status.startsWith('2') && response.content !== undefined),
           ),
       )
       .map(([name]) => name);
