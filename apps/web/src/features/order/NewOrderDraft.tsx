@@ -23,6 +23,7 @@ import { WineSection } from './WineSection';
 import type { Wine } from '@vintner/contracts';
 import { describeWine } from './wine';
 import { validQuery } from './searchQuery';
+import { useWineSearch } from './useWineSearch';
 import { urlWith } from './urlParams';
 
 type NewOrderDraftProps = {
@@ -83,14 +84,6 @@ export function NewOrderDraft({
   const [lines, setLines] = useState<Record<string, DraftLine>>({});
   const [addMessage, setAddMessage] = useState('');
   const [goTo, setGoTo] = useState<GoTo>();
-  // The SKU a jump is waiting for in ?q=, and a key that changes only when it arrives,
-  // so the search input re-reads ?q= then and never while typing.
-  const [jumpSku, setJumpSku] = useState<string>();
-  const [searchKey, setSearchKey] = useState(0);
-  if (jumpSku !== undefined && query === jumpSku) {
-    setJumpSku(undefined);
-    setSearchKey((key) => key + 1);
-  }
   const [notes, setNotes] = useState('');
   // Counts review attempts: errors show from the first one, and each one refocuses the summary.
   const [reviewAttempts, setReviewAttempts] = useState(0);
@@ -161,6 +154,8 @@ export function NewOrderDraft({
     });
   }
 
+  const search = useWineSearch(query, handleSearchChange);
+
   const isOnPage = (wineId: string) => wines.some(({ id }) => id === wineId);
 
   function findWine(wineId: string) {
@@ -185,7 +180,7 @@ export function NewOrderDraft({
       token: (previous?.token ?? 0) + 1,
     }));
     if (!offPage) return;
-    setJumpSku(first.sku);
+    search.set(first.sku);
     startSearch(() => {
       router.replace(
         urlWith(searchParams, {
@@ -416,7 +411,6 @@ export function NewOrderDraft({
         <div className="min-w-0 min-[860px]:col-start-1 min-[860px]:row-start-2 min-[1240px]:col-start-2 min-[1240px]:row-start-1">
           <LockGroup isLocked={isLocked}>
             <WineSection
-              key={searchKey}
               wines={wines}
               cursor={searchParams.get('cursor') ?? ''}
               nextCursor={nextCursor}
@@ -438,7 +432,9 @@ export function NewOrderDraft({
               producer={producer}
               producerRef={producerRef}
               goTo={goTo}
-              onSearchChange={handleSearchChange}
+              searchText={search.text}
+              onSearchTextChange={search.change}
+              onSearchClear={search.clear}
               onProducerChange={handleProducerChange}
               onQuantityChange={handleQuantityChange}
             />

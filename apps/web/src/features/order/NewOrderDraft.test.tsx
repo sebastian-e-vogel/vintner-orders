@@ -656,6 +656,8 @@ describe('NewOrderDraft search', () => {
     await user.click(
       screen.getByRole('button', { name: new RegExp(brunello.name) }),
     );
+    // The input shows the SKU before the server answers.
+    expect(search()).toHaveValue(brunello.sku);
     view.rerender(
       <NewOrderDraft
         customer={null}
@@ -717,7 +719,7 @@ describe('NewOrderDraft search', () => {
     );
   });
 
-  it('does not remount the search while typing', async () => {
+  it('keeps focus in the search while typing', async () => {
     const { user } = renderSearch({});
     await user.type(search(), 'pin');
     expect(search()).toHaveFocus();

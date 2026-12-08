@@ -22,5 +22,11 @@ export function useWineSearch(
     onSearch('');
   }
 
-  return { text, change, clear };
+  // Sets the text without searching, and drops a pending search.
+  function set(next: string) {
+    debounced.cancel();
+    setText(next);
+  }
+
+  return { text, change, clear, set };
 }

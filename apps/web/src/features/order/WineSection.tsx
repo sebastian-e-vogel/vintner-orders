@@ -11,7 +11,6 @@ import { InvalidWineCursor } from './InvalidWineCursor';
 import { NoWinesMatch } from './NoWinesMatch';
 import { ProducerGroupCard } from './ProducerGroupCard';
 import { validQuery } from './searchQuery';
-import { useWineSearch } from './useWineSearch';
 import { WineSearch } from './WineSearch';
 import { WinesPager } from './WinesPager';
 import type { Wine } from '@vintner/contracts';
@@ -42,8 +41,10 @@ type WineSectionProps = {
   producer: string;
   producerRef?: React.Ref<HTMLSelectElement>;
   goTo?: GoTo;
-  // Called with the trimmed text once typing stops; '' clears the search.
-  onSearchChange: (query: string) => void;
+  // The text in the search input, and its change and clear handlers.
+  searchText: string;
+  onSearchTextChange: (text: string) => void;
+  onSearchClear: () => void;
   onProducerChange: (producer: string) => void;
   onQuantityChange: (wineId: string, quantityText: string) => void;
 };
@@ -65,14 +66,15 @@ export function WineSection({
   producer,
   producerRef,
   goTo,
-  onSearchChange,
+  searchText,
+  onSearchTextChange,
+  onSearchClear,
   onProducerChange,
   onQuantityChange,
 }: WineSectionProps) {
   // The page a pager link opened: the list takes focus once that page shows.
   const [focusCursor, setFocusCursor] = useState<string>();
   const groups = groupByProducer(wines);
-  const search = useWineSearch(query, onSearchChange);
   const shownCount = groups.reduce(
     (total, group) =>
       total + group.names.reduce((sum, name) => sum + name.wines.length, 0),
@@ -104,7 +106,7 @@ export function WineSection({
         Wines — type a quantity to add it
       </h2>
       <div className="max-w-md">
-        <WineSearch text={search.text} onChange={search.change} />
+        <WineSearch text={searchText} onChange={onSearchTextChange} />
       </div>
       <div className="max-w-md">
         <Field
@@ -151,7 +153,7 @@ export function WineSection({
           <NoWinesMatch
             query={activeQuery}
             producer={activeProducer}
-            onClearSearch={search.clear}
+            onClearSearch={onSearchClear}
             onClearProducer={() => onProducerChange(allProducers)}
           />
         ) : (
