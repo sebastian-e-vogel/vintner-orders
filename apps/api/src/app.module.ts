@@ -1,6 +1,7 @@
 import { Module, StandardSchemaValidationPipe } from '@nestjs/common';
 import { APP_PIPE } from '@nestjs/core';
 import { fromIssues } from './common/invalid-request.js';
+import { AuthModule } from './auth/auth.module.js';
 import { CustomersModule } from './customers/customers.module.js';
 import { DatabaseModule } from './database/database.module.js';
 import { HealthController } from './health.controller.js';
@@ -12,6 +13,7 @@ import { WinesModule } from './wines/wines.module.js';
 @Module({
   imports: [
     DatabaseModule,
+    AuthModule,
     SettingsModule,
     WinesModule,
     CustomersModule,

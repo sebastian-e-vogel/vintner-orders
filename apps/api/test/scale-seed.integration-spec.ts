@@ -67,17 +67,33 @@ describe('scale seed', () => {
   };
 
   it('produces identical data for the same seed and different data for another', async () => {
-    await seedScale(dataSource, { sizes: tiny, seed: 7 });
+    await seedScale(dataSource, {
+      sizes: tiny,
+      seed: 7,
+      password: 'seed-test-password',
+    });
     const first = await snapshot();
-    await seedScale(dataSource, { sizes: tiny, seed: 7 });
+    await seedScale(dataSource, {
+      sizes: tiny,
+      seed: 7,
+      password: 'seed-test-password',
+    });
     expect(await snapshot()).toEqual(first);
 
-    await seedScale(dataSource, { sizes: tiny, seed: 8 });
+    await seedScale(dataSource, {
+      sizes: tiny,
+      seed: 8,
+      password: 'seed-test-password',
+    });
     expect(await snapshot()).not.toEqual(first);
   });
 
   it('fills every table with valid, consistent rows', async () => {
-    await seedScale(dataSource, { sizes: tiny, seed: 7 });
+    await seedScale(dataSource, {
+      sizes: tiny,
+      seed: 7,
+      password: 'seed-test-password',
+    });
     const count = async (sql: string) =>
       (await dataSource.query<{ n: number }[]>(sql))[0].n;
 
@@ -119,7 +135,11 @@ describe('scale seed', () => {
   });
 
   it('skews wines, customers and reps', async () => {
-    await seedScale(dataSource, { sizes: tiny, seed: 7 });
+    await seedScale(dataSource, {
+      sizes: tiny,
+      seed: 7,
+      password: 'seed-test-password',
+    });
     const sorted = async (sql: string) =>
       (await dataSource.query<{ n: number }[]>(sql)).map((r) => r.n);
 
@@ -147,9 +167,9 @@ describe('scale seed', () => {
   it('refuses to run in production', async () => {
     vi.stubEnv('NODE_ENV', 'production');
     try {
-      await expect(seedScale(dataSource, { sizes: tiny })).rejects.toThrow(
-        'NODE_ENV is production',
-      );
+      await expect(
+        seedScale(dataSource, { sizes: tiny, password: 'seed-test-password' }),
+      ).rejects.toThrow('NODE_ENV is production');
       await expect(createPerfDatabaseIfMissing(env, 'perf_x')).rejects.toThrow(
         'NODE_ENV is production',
       );
@@ -181,5 +201,25 @@ describe('scale seed', () => {
         createPerfDatabaseIfMissing(env, 'x"; DROP DATABASE test; --'),
       ).rejects.toThrow('Invalid perf database name');
     });
+  });
+
+  it('creates a user per rep plus an admin, all sharing one password hash', async () => {
+    await seedScale(dataSource, {
+      sizes: tiny,
+      seed: 7,
+      password: 'seed-test-password',
+    });
+
+    const users: { role: string; sales_rep_id: string | null }[] =
+      await dataSource.query(
+        'SELECT role, sales_rep_id FROM app_user ORDER BY role',
+      );
+    expect(users.filter((u) => u.role === 'sales_rep')).toHaveLength(
+      tiny.salesReps,
+    );
+    expect(users.filter((u) => u.role === 'admin')).toHaveLength(1);
+    expect(
+      await dataSource.query('SELECT DISTINCT password_hash FROM app_user'),
+    ).toHaveLength(1);
   });
 });

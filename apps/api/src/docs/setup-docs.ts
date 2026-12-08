@@ -6,6 +6,7 @@ export const setupDocs = (app: INestApplication) => {
   const config = new DocumentBuilder()
     .setTitle('Vintner Orders API')
     .setVersion('0.0.1')
+    .addCookieAuth('__Host-sid')
     .build();
   SwaggerModule.setup(
     'docs',
