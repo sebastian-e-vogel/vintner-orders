@@ -67,6 +67,7 @@ describe('migrations', () => {
 
     async function revertToBeforeWineChange() {
       await dataSource.runMigrations({ transaction: 'each' });
+      await dataSource.undoLastMigration({ transaction: 'each' }); // auth
       await dataSource.undoLastMigration({ transaction: 'each' }); // unaccent
       await dataSource.undoLastMigration({ transaction: 'each' }); // wine search indexes
       await dataSource.undoLastMigration({ transaction: 'each' }); // order request index
@@ -98,7 +99,7 @@ describe('migrations', () => {
         { sku: 'e', size_ml: 750, region: 'Unknown' },
       ]);
 
-      for (let i = 0; i < 4; i++) {
+      for (let i = 0; i < 5; i++) {
         await dataSource.undoLastMigration({ transaction: 'each' });
       }
       const back: { sku: string; format: string }[] = await dataSource.query(
