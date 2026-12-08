@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { PasswordHasher } from '@nestjs/authentication';
 import { DataSource, type EntityManager } from 'typeorm';
 import { CURRENT_SALES_REP_ID } from '../../sales-reps/current-sales-rep.js';
 import type { DatabaseEnv } from '../database.env.js';
@@ -284,9 +285,12 @@ export async function seedScale(
   {
     sizes = SCALE_SIZES,
     seed = SCALE_SEED,
-  }: { sizes?: ScaleSizes; seed?: number } = {},
+    password,
+  }: { sizes?: ScaleSizes; seed?: number; password: string },
 ) {
   refuseInProduction();
+  // One hash shared by every user: hashing 50 passwords would be slow for no benefit.
+  const passwordHash = await new PasswordHasher().hash(password);
   // One stream per kind, so changing one size does not shift the other tables.
   const rngFor = (kind: number) => createRng(seed + kind * 1_000_003);
 
@@ -337,6 +341,34 @@ export async function seedScale(
       'sales_rep',
       ['id', 'name', 'email'],
       reps.map((r) => [r.id, r.name, r.email]),
+    );
+    const userRng = rngFor(9);
+    const users = [
+      ...reps.map((r) => ({
+        name: r.name,
+        email: r.email,
+        role: 'rep',
+        salesRepId: r.id,
+      })),
+      {
+        name: 'Admin',
+        email: 'admin@vintner.example',
+        role: 'admin',
+        salesRepId: null,
+      },
+    ];
+    await insertRows(
+      manager,
+      'app_user',
+      ['id', 'email', 'name', 'password_hash', 'role', 'sales_rep_id'],
+      users.map((u) => [
+        uuid(userRng),
+        u.email,
+        u.name,
+        passwordHash,
+        u.role,
+        u.salesRepId,
+      ]),
     );
     await insertRows(
       manager,

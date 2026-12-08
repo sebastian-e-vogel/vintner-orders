@@ -8,6 +8,7 @@ import {
   DEFAULT_PERF_DB,
   seedScale,
 } from './scale-seed.js';
+import { seedPasswordFromEnv } from './seed.js';
 
 // Entry point for `pnpm db:seed:scale`. Real environment variables win over .env.
 if (existsSync(envFilePath)) process.loadEnvFile(envFilePath);
@@ -15,6 +16,7 @@ if (existsSync(envFilePath)) process.loadEnvFile(envFilePath);
 let dataSource: DataSource | undefined;
 
 try {
+  const password = seedPasswordFromEnv(process.env);
   const env = validateEnv(process.env);
   const perfDb = process.env.POSTGRES_PERF_DB || DEFAULT_PERF_DB;
   const started = Date.now();
@@ -24,7 +26,7 @@ try {
   );
   await dataSource.initialize();
   await dataSource.runMigrations();
-  await seedScale(dataSource);
+  await seedScale(dataSource, { password });
   const counts = await countRows(dataSource);
   console.log(`Seeded database "${perfDb}":`);
   for (const [table, n] of Object.entries(counts)) {

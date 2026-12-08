@@ -10,6 +10,14 @@ export const salesRep = {
   email: 'marta.lindqvist@vintner.example',
 };
 
+export const repUser = { id: id('c1', 1) };
+
+export const adminUser = {
+  id: id('c2', 1),
+  email: 'admin@vintner.example',
+  name: 'Admin',
+};
+
 export const customers = [
   [
     'Taverna Alba',

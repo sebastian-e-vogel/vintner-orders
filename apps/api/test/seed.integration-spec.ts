@@ -4,7 +4,11 @@ import {
 } from '@testcontainers/postgresql';
 import { DataSource } from 'typeorm';
 import { createDataSourceOptions } from '../src/database/database.config.js';
-import { seedDatabase } from '../src/database/seed/seed.js';
+import { PasswordHasher } from '@nestjs/authentication';
+import {
+  seedDatabase,
+  seedPasswordFromEnv,
+} from '../src/database/seed/seed.js';
 
 describe('development seed', () => {
   let container: StartedPostgreSqlContainer;
@@ -54,13 +58,15 @@ describe('development seed', () => {
   });
 
   it('gives identical data when run twice, and clears other app data first', async () => {
-    const summary = await seedDatabase(dataSource);
+    const summary = await seedDatabase(dataSource, 'seed-test-password');
     const first = await snapshot();
 
     await dataSource.query(
       `INSERT INTO customer (name, contact_name, email, phone) VALUES ('Extra', 'X', 'x@x.example', '1')`,
     );
-    expect(await seedDatabase(dataSource)).toEqual(summary);
+    expect(await seedDatabase(dataSource, 'seed-test-password')).toEqual(
+      summary,
+    );
     const second = await snapshot();
 
     expect(second).toEqual(first);
@@ -86,14 +92,50 @@ describe('development seed', () => {
   });
 
   it('refuses to run when NODE_ENV is production and leaves data alone', async () => {
-    await seedDatabase(dataSource);
+    await seedDatabase(dataSource, 'seed-test-password');
     const before = await snapshot();
     vi.stubEnv('NODE_ENV', 'production');
     try {
-      await expect(seedDatabase(dataSource)).rejects.toThrow(/production/);
+      await expect(
+        seedDatabase(dataSource, 'seed-test-password'),
+      ).rejects.toThrow(/production/);
     } finally {
       vi.unstubAllEnvs();
     }
     expect(await snapshot()).toEqual(before);
+  });
+
+  it('creates a rep user for the current rep and an admin, both with the seed password', async () => {
+    await seedDatabase(dataSource, 'seed-test-password');
+
+    const users: {
+      email: string;
+      role: string;
+      sales_rep_id: string | null;
+      password_hash: string;
+    }[] = await dataSource.query(
+      'SELECT email, role, sales_rep_id, password_hash FROM app_user ORDER BY role',
+    );
+
+    expect(users.map(({ email, role }) => ({ email, role }))).toEqual([
+      { email: 'admin@vintner.example', role: 'admin' },
+      { email: 'marta.lindqvist@vintner.example', role: 'rep' },
+    ]);
+    expect(users[0].sales_rep_id).toBeNull();
+    expect(users[1].sales_rep_id).toBe('a1000000-0000-4000-8000-000000000001');
+    const hasher = new PasswordHasher();
+    for (const user of users) {
+      expect(
+        await hasher.verify('seed-test-password', user.password_hash),
+      ).toBe(true);
+    }
+  });
+
+  it('fails with a clear message when SEED_USER_PASSWORD is missing', () => {
+    expect(() => seedPasswordFromEnv({})).toThrow(/SEED_USER_PASSWORD/);
+    expect(() => seedPasswordFromEnv({ SEED_USER_PASSWORD: '' })).toThrow(
+      /SEED_USER_PASSWORD/,
+    );
+    expect(seedPasswordFromEnv({ SEED_USER_PASSWORD: 'pw' })).toBe('pw');
   });
 });
