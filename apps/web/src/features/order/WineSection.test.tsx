@@ -17,7 +17,6 @@ function Harness({
   policy,
   wines = winesFixture,
   query = '',
-  sku = '',
   producers = producersFixture,
   initialProducer = allProducers,
   isSearching = false,
@@ -26,12 +25,10 @@ function Harness({
   nextCursor = null,
   invalidCursor = false,
   onSearchChange = () => {},
-  onShowAllWines = () => {},
 }: {
   policy: InventoryPolicy;
   wines?: Wine[];
   query?: string;
-  sku?: string;
   producers?: string[] | null;
   initialProducer?: string;
   isSearching?: boolean;
@@ -40,7 +37,6 @@ function Harness({
   nextCursor?: string | null;
   invalidCursor?: boolean;
   onSearchChange?: (query: string) => void;
-  onShowAllWines?: () => void;
 }) {
   const [lines, setLines] = useState<Record<string, string>>({});
   const [producer, setProducer] = useState(initialProducer);
@@ -56,8 +52,6 @@ function Harness({
       lastTimeQuantities={{}}
       statusMessage=""
       query={query}
-      sku={sku}
-      onShowAllWines={onShowAllWines}
       isSearching={isSearching}
       hasError={hasError}
       onSearchChange={onSearchChange}
@@ -136,7 +130,6 @@ describe('WineSection catalog', () => {
         producer=""
         onSearchChange={() => {}}
         onProducerChange={onProducerChange}
-        onShowAllWines={() => {}}
         onQuantityChange={() => {}}
       />,
     );
@@ -176,29 +169,6 @@ describe('WineSection catalog', () => {
     expect(
       within(screen.getByLabelText('Show')).getAllByRole('option')[1],
     ).toHaveTextContent('Nobody');
-  });
-
-  it('notes the SKU shown and offers Show all wines', async () => {
-    const onShowAllWines = vi.fn();
-    render(
-      <Harness
-        policy="strict"
-        sku={winesFixture[0].sku}
-        wines={[winesFixture[0]]}
-        onShowAllWines={onShowAllWines}
-      />,
-    );
-    expect(screen.getByText(`Showing ${winesFixture[0].sku}`)).toBeVisible();
-    await userEvent.click(
-      screen.getByRole('button', { name: 'Show all wines' }),
-    );
-    expect(onShowAllWines).toHaveBeenCalledOnce();
-  });
-
-  it('says no wine has the SKU instead of the generic empty text', () => {
-    render(<Harness policy="strict" sku="NOPE" wines={[]} />);
-    expect(screen.getByText('No wine with SKU NOPE.')).toBeVisible();
-    expect(screen.queryByText('No wines to show.')).not.toBeInTheDocument();
   });
 
   it('says no wines match the producer and offers all producers', async () => {

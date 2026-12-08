@@ -195,7 +195,7 @@ test('filtering wines by producer keeps the draft, and the filter survives a rel
   await expect(show).toHaveValue('Nobody');
 });
 
-test('a recent wine that is off the page opens through ?sku= and takes focus', async ({
+test('a recent wine that is off the page opens through ?q=<sku> and takes focus', async ({
   page,
 }) => {
   await page.goto('/');
@@ -209,11 +209,10 @@ test('a recent wine that is off the page opens through ?sku= and takes focus', a
     .getByRole('button', { name: /Rosso del Colle/ })
     .first()
     .click();
-  await expect(page).toHaveURL(/sku=/);
-  await expect(page).not.toHaveURL(/q=/);
+  await expect(page).toHaveURL(/q=[A-Z0-9-]+/);
+  await expect(page).not.toHaveURL(/q=riesling/);
   await expect(page.locator(`#quantity-${wineIds.inStock}`)).toBeFocused();
-
-  await page.getByRole('button', { name: 'Show all wines' }).click();
-  await expect(page).not.toHaveURL(/sku=/);
-  await expect(page.locator(`#quantity-${wineIds.inStock}`)).toBeVisible();
+  await expect(page.getByLabel('Search name or SKU')).toHaveValue(
+    /^[A-Z0-9-]{3,}$/,
+  );
 });

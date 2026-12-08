@@ -521,7 +521,6 @@ describe('NewOrderDraft search', () => {
     customer?: Customer;
     wines?: typeof winesFixture;
     query?: string;
-    sku?: string;
     producer?: string;
     nextCursor?: string | null;
   }) {
@@ -533,7 +532,6 @@ describe('NewOrderDraft search', () => {
         producers={producersFixture}
         producer={props.producer ?? ''}
         query={props.query ?? ''}
-        sku={props.sku}
         winesFailed={false}
         recentWines={[brunello]}
         policy="strict"
@@ -639,14 +637,14 @@ describe('NewOrderDraft search', () => {
     expect(search()).toHaveValue('');
   });
 
-  it('opens an off-page recent wine through ?sku=, keeping only the customer', async () => {
+  it('opens an off-page recent wine through ?q=<sku>, keeping only the customer', async () => {
     currentSearch = `customer=${harbour.id}&q=riesling&producer=Bellerive&cursor=w9`;
     const { user } = renderSearch({ customer: harbour, wines: others });
     await user.click(
       screen.getByRole('button', { name: new RegExp(brunello.name) }),
     );
     expect(replace).toHaveBeenCalledExactlyOnceWith(
-      `/?customer=${harbour.id}&sku=${brunello.sku}`,
+      `/?customer=${harbour.id}&q=${brunello.sku}`,
       { scroll: false },
     );
     expect(scrollIntoView).not.toHaveBeenCalled();
@@ -664,8 +662,7 @@ describe('NewOrderDraft search', () => {
         wines={[brunello]}
         producers={producersFixture}
         producer=""
-        query=""
-        sku={brunello.sku}
+        query={brunello.sku}
         winesFailed={false}
         recentWines={[brunello]}
         policy="strict"
@@ -676,7 +673,7 @@ describe('NewOrderDraft search', () => {
       name: /Quantity for Bellerive Brunello di Montalcino 2020, 750 ml/,
     });
     await waitFor(() => expect(quantity).toHaveFocus());
-    expect(screen.getByText(`Showing ${brunello.sku}`)).toBeVisible();
+    expect(search()).toHaveValue(brunello.sku);
     expect(screen.getByLabelText(/Note for the reviewer/)).toHaveValue('Gift');
   });
 
@@ -693,7 +690,7 @@ describe('NewOrderDraft search', () => {
     ).toHaveFocus();
   });
 
-  it('uses the first wine for ?sku= when a last-time jump has wines off the page', async () => {
+  it('uses the SKU of the first wine as q when a last-time jump has wines off the page', async () => {
     currentSearch = `customer=${bellavista.id}`;
     const onPage = winesFixture.filter(({ id }) => id !== 'wine_09');
     render(
@@ -713,35 +710,18 @@ describe('NewOrderDraft search', () => {
       screen.getByRole('button', { name: /^Add (all )?\d+ wines$/ }),
     );
     expect(replace).toHaveBeenCalledExactlyOnceWith(
-      `/?customer=${bellavista.id}&sku=${
+      `/?customer=${bellavista.id}&q=${
         winesFixture.find(({ id }) => id === 'wine_08')!.sku
       }`,
       { scroll: false },
     );
   });
 
-  it('removes ?sku= with Show all wines, keeping the customer', async () => {
-    currentSearch = `customer=${harbour.id}&sku=${brunello.sku}`;
-    const { user } = renderSearch({
-      customer: harbour,
-      wines: [brunello],
-      sku: brunello.sku,
-    });
-    await user.click(screen.getByRole('button', { name: 'Show all wines' }));
-    expect(replace).toHaveBeenCalledExactlyOnceWith(
-      `/?customer=${harbour.id}`,
-      { scroll: false },
-    );
-  });
-
-  it('drops sku when the producer changes', async () => {
-    currentSearch = `sku=${brunello.sku}`;
-    const { user } = renderSearch({ wines: [brunello], sku: brunello.sku });
-    await user.selectOptions(screen.getByLabelText('Show'), 'Domaine Aubert');
-    expect(replace).toHaveBeenCalledExactlyOnceWith(
-      '/?producer=Domaine+Aubert',
-      { scroll: false },
-    );
+  it('does not remount the search while typing', async () => {
+    const { user } = renderSearch({});
+    await user.type(search(), 'pin');
+    expect(search()).toHaveFocus();
+    expect(search()).toHaveValue('pin');
   });
 
   it('puts the picked producer in the URL, keeping the other params', async () => {
@@ -854,7 +834,7 @@ describe('NewOrderDraft search', () => {
     ).not.toHaveFocus();
   });
 
-  it('opens a recent wine hidden by the producer filter through ?sku=, dropping the producer', async () => {
+  it('opens a recent wine hidden by the producer filter through ?q=<sku>, dropping the producer', async () => {
     currentSearch = 'producer=Domaine+Aubert';
     const { user } = renderSearch({
       wines: others,
@@ -863,7 +843,7 @@ describe('NewOrderDraft search', () => {
     await user.click(
       screen.getByRole('button', { name: new RegExp(brunello.name) }),
     );
-    expect(replace).toHaveBeenCalledExactlyOnceWith(`/?sku=${brunello.sku}`, {
+    expect(replace).toHaveBeenCalledExactlyOnceWith(`/?q=${brunello.sku}`, {
       scroll: false,
     });
   });

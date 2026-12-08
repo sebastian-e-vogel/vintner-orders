@@ -100,15 +100,6 @@ describe('getWines', () => {
     );
   });
 
-  it('sends sku, encoded', async () => {
-    respond(page([wine]));
-    await getWines({ sku: 'CM 0412' });
-    expect(fetchMock).toHaveBeenCalledWith(
-      'http://api.test/wines?limit=50&sku=CM+0412',
-      expect.anything(),
-    );
-  });
-
   it('sends no producer when it is empty', async () => {
     respond(page([wine]));
     await getWines({ producer: '' });

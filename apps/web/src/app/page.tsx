@@ -22,7 +22,6 @@ export default async function Home({ searchParams }: HomeProps) {
     customer: customerParam,
     q: qParam,
     producer: producerParam,
-    sku: skuParam,
     cursor: cursorParam,
   } = await searchParams;
   // A repeated ?q= is treated as no search. One shorter than 3 characters is
@@ -34,14 +33,11 @@ export default async function Home({ searchParams }: HomeProps) {
     typeof producerParam === 'string' && producerParam !== ''
       ? producerParam
       : undefined;
-  // A repeated or empty ?sku= is treated as none.
-  const sku =
-    typeof skuParam === 'string' && skuParam !== '' ? skuParam : undefined;
   const cursor = Array.isArray(cursorParam) ? cursorParam[0] : cursorParam;
   const [{ policy }, result, producers, recentWines] = await Promise.all([
     getInventoryPolicy(),
     // null when the wines fail, so the draft and the search input stay on screen.
-    getWines({ q: validQuery(query), producer, sku, cursor }).catch(() => null),
+    getWines({ q: validQuery(query), producer, cursor }).catch(() => null),
     // null when the list fails: the select then shows only what the URL holds.
     getProducers().catch(() => null),
     getRecentWines(),
@@ -66,7 +62,6 @@ export default async function Home({ searchParams }: HomeProps) {
         producers={producers}
         producer={producer ?? ''}
         query={query}
-        sku={sku ?? ''}
         winesFailed={result === null}
         recentWines={recentWines}
         policy={policy}

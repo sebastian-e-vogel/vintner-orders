@@ -35,8 +35,6 @@ type NewOrderDraftProps = {
   invalidCursor?: boolean;
   // The ?q= as typed, shown in the search input.
   query: string;
-  // The ?sku= as given, or '' when the page is not narrowed to one wine.
-  sku?: string;
   // The producer names from the API, or null when that list failed.
   producers: string[] | null;
   // The ?producer= as given, or '' for all producers.
@@ -68,7 +66,6 @@ export function NewOrderDraft({
   producers,
   producer,
   query,
-  sku = '',
   winesFailed,
   recentWines,
   policy,
@@ -86,6 +83,14 @@ export function NewOrderDraft({
   const [lines, setLines] = useState<Record<string, DraftLine>>({});
   const [addMessage, setAddMessage] = useState('');
   const [goTo, setGoTo] = useState<GoTo>();
+  // The SKU a jump is waiting for in ?q=, and a key that changes only when it arrives,
+  // so the search input re-reads ?q= then and never while typing.
+  const [jumpSku, setJumpSku] = useState<string>();
+  const [searchKey, setSearchKey] = useState(0);
+  if (jumpSku !== undefined && query === jumpSku) {
+    setJumpSku(undefined);
+    setSearchKey((key) => key + 1);
+  }
   const [notes, setNotes] = useState('');
   // Counts review attempts: errors show from the first one, and each one refocuses the summary.
   const [reviewAttempts, setReviewAttempts] = useState(0);
@@ -148,7 +153,6 @@ export function NewOrderDraft({
       router.replace(
         urlWith(searchParams, {
           q: nextQuery,
-          sku: null,
           cursor: null,
           customer: chosenCustomer?.id ?? null,
         }),
@@ -168,23 +172,9 @@ export function NewOrderDraft({
     ].find(({ id }) => id === wineId);
   }
 
-  function showAllWines() {
-    setGoTo(undefined);
-    startSearch(() => {
-      router.replace(
-        urlWith(searchParams, {
-          sku: null,
-          cursor: null,
-          customer: chosenCustomer?.id ?? null,
-        }),
-        { scroll: false },
-      );
-    });
-  }
-
   // Moves the rep to the first wine's quantity and highlights all of them. Focus is
   // applied by the row once it renders. If any wine is off the page, the page is
-  // narrowed to the first one with ?sku=, and only that row is highlighted.
+  // searched by the first one's SKU, and only that row is highlighted.
   function goToWines(allIds: string[]) {
     const first = allIds[0] === undefined ? undefined : findWine(allIds[0]);
     if (!first) return;
@@ -195,11 +185,11 @@ export function NewOrderDraft({
       token: (previous?.token ?? 0) + 1,
     }));
     if (!offPage) return;
+    setJumpSku(first.sku);
     startSearch(() => {
       router.replace(
         urlWith(searchParams, {
-          sku: first.sku,
-          q: null,
+          q: first.sku,
           producer: null,
           cursor: null,
           customer: chosenCustomer?.id ?? null,
@@ -310,7 +300,6 @@ export function NewOrderDraft({
       router.replace(
         urlWith(searchParams, {
           producer: next || null,
-          sku: null,
           cursor: null,
           customer: chosenCustomer?.id ?? null,
         }),
@@ -427,7 +416,7 @@ export function NewOrderDraft({
         <div className="min-w-0 min-[860px]:col-start-1 min-[860px]:row-start-2 min-[1240px]:col-start-2 min-[1240px]:row-start-1">
           <LockGroup isLocked={isLocked}>
             <WineSection
-              key={sku}
+              key={searchKey}
               wines={wines}
               cursor={searchParams.get('cursor') ?? ''}
               nextCursor={nextCursor}
@@ -443,7 +432,6 @@ export function NewOrderDraft({
               lastTimeQuantities={lastTimeQuantities}
               statusMessage={addMessage}
               query={query}
-              sku={sku}
               isSearching={isSearching}
               hasError={winesFailed}
               producers={producers}
@@ -451,7 +439,6 @@ export function NewOrderDraft({
               producerRef={producerRef}
               goTo={goTo}
               onSearchChange={handleSearchChange}
-              onShowAllWines={showAllWines}
               onProducerChange={handleProducerChange}
               onQuantityChange={handleQuantityChange}
             />
