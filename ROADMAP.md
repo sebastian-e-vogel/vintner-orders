@@ -5,26 +5,26 @@ Each phase leaves the repository in a demoable state. Performance work always re
 ## 0. Foundations
 
 - [x] Monorepo, TypeScript strict, lint, format, CI
-- [ ] Docker Compose (Postgres), versioned migrations
+- [x] Docker Compose (Postgres), versioned migrations
 
 ## 1. Core ordering workflow
 
-- [ ] Wine catalog, customers, inventory policy (strict / flexible) stored in the database
-- [ ] Save an order request: validation, stock check, idempotent save
-- [ ] Order screen: caller, wines, last time, recent wines, request panel, review and save
-- [ ] Saved requests list
-- [ ] OpenAPI docs (Swagger UI) generated from `packages/contracts`, so the Zod schemas stay the single source of truth
-- [ ] Unit, integration and e2e tests for the above
+- [x] Wine catalog, customers, inventory policy (strict / flexible) stored in the database
+- [x] Save an order request: validation, stock check, idempotent save
+- [x] Order screen: caller, wines, last time, recent wines, request panel, review and save
+- [x] Saved requests list
+- [x] OpenAPI docs (Swagger UI) generated from `packages/contracts`, so the Zod schemas stay the single source of truth
+- [x] Unit, integration and e2e tests for the above
 
 ## 2. Make it slow, then fast
 
-- [ ] Deterministic seed generator at scale (~20k wines, ~5k customers, millions of order rows), written against the phase 1 schema
+- [x] Deterministic seed generator at scale (~20k wines, ~5k customers, millions of order rows), written against the phase 1 schema
 - [x] Benchmark harness (k6 or autocannon), results kept in `docs/perf`
 - [x] Baseline measurements and `EXPLAIN ANALYZE` on the main queries
-- [ ] Composite indexes, rewritten queries
+- [x] Composite indexes, rewritten queries
 - [ ] Keyset (cursor) pagination vs OFFSET at depth
 - [x] Customer search with an accessible combobox
-- [ ] Wine search with autocomplete: `pg_trgm`, full-text, `unaccent`; accessible combobox
+- [x] Wine search with autocomplete: `pg_trgm`, full-text, `unaccent`; accessible combobox
 
 ## 3. Auth and roles
 
