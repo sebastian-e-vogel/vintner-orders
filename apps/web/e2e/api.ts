@@ -1,5 +1,7 @@
 import { randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import type { APIRequestContext } from '@playwright/test';
+import { authFile } from './users';
 
 export const API_URL = 'http://localhost:3101';
 
@@ -10,11 +12,23 @@ export const wineIds = {
   outOfStock: 'b1000000-0000-4000-8000-000000000006',
 };
 
+// The Cookie header of the rep session that the setup project saved. Signing in to
+// the API again would end that session (the API keeps one live session per user).
+export function sessionHeaders() {
+  const { cookies } = JSON.parse(readFileSync(authFile('rep'), 'utf8')) as {
+    cookies: { name: string; value: string }[];
+  };
+  const session = cookies.find((cookie) => cookie.name === '__Host-sid');
+  if (!session) throw new Error('No session in the saved rep state');
+  return { Cookie: `__Host-sid=${session.value}` };
+}
+
 export async function setPolicy(
   request: APIRequestContext,
   policy: 'strict' | 'flexible',
 ) {
   const response = await request.put(`${API_URL}/settings/inventory-policy`, {
+    headers: sessionHeaders(),
     data: { policy },
   });
   if (!response.ok()) throw new Error(`Could not set policy ${policy}`);
@@ -26,7 +40,10 @@ export async function saveRequest(
   quantity: number,
 ) {
   const response = await request.post(`${API_URL}/order-requests`, {
-    headers: { 'Idempotency-Key': randomUUID() },
+    headers: {
+      ...sessionHeaders(),
+      'Idempotency-Key': randomUUID(),
+    },
     data: {
       customerId,
       contactName: 'Giulia Ferrante',
@@ -42,7 +59,9 @@ export async function ensureSavedRequests(
   request: APIRequestContext,
   atLeast: number,
 ) {
-  const response = await request.get(`${API_URL}/order-requests/count`);
+  const response = await request.get(`${API_URL}/order-requests/count`, {
+    headers: sessionHeaders(),
+  });
   const { count } = (await response.json()) as { count: number };
   for (let i = count; i < atLeast; i++) {
     // A different quantity each time, so the cards can be told apart.
