@@ -22,7 +22,7 @@ Each phase leaves the repository in a demoable state. Performance work always re
 - [x] Benchmark harness (k6 or autocannon), results kept in `docs/perf`
 - [x] Baseline measurements and `EXPLAIN ANALYZE` on the main queries
 - [x] Composite indexes, rewritten queries
-- [ ] Keyset (cursor) pagination vs OFFSET at depth
+- [x] Keyset (cursor) pagination vs OFFSET at depth
 - [x] Customer search with an accessible combobox
 - [x] Wine search with autocomplete: `pg_trgm`, full-text, `unaccent`; accessible combobox
 
