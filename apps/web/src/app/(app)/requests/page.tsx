@@ -1,5 +1,6 @@
 import { connection } from 'next/server';
 import { PageHeading } from '@/components/PageHeading';
+import { getCurrentUser } from '@/features/auth/api';
 import {
   getSavedRequestCount,
   getSavedRequests,
@@ -17,7 +18,8 @@ export default async function RequestsPage({
   await connection();
   const { cursor: rawCursor } = await searchParams;
   const cursor = Array.isArray(rawCursor) ? rawCursor[0] : rawCursor;
-  const [result, total] = await Promise.all([
+  const [, result, total] = await Promise.all([
+    getCurrentUser(),
     getSavedRequests(cursor),
     getSavedRequestCount(),
   ]);

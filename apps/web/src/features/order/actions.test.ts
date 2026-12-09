@@ -67,6 +67,6 @@ describe('saveOrderRequest', () => {
     });
     const [url, init] = fetchMock.mock.calls[0];
     expect(url).toBe('http://api.test/order-requests');
-    expect(init.headers['Idempotency-Key']).toBe(key);
+    expect(init.headers.get('Idempotency-Key')).toBe(key);
   });
 });

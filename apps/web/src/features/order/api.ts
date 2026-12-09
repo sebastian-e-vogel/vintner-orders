@@ -13,6 +13,7 @@ import {
   type OrderRequestInput,
   type Wine,
 } from '@vintner/contracts';
+import { redirect, unstable_rethrow } from 'next/navigation';
 import { ApiError, apiFetch, apiRequest } from '@/lib/api';
 import type { SaveResult } from './saveResult';
 
@@ -21,6 +22,9 @@ export function searchCustomers(q: string) {
   return apiFetch(
     `/customers?q=${encodeURIComponent(q)}&limit=10`,
     customerListSchema,
+    undefined,
+    // The route handler answers 401 JSON instead of redirecting.
+    { onUnauthorized: 'throw' },
   );
 }
 
@@ -32,6 +36,7 @@ export async function getCustomer(id: string) {
       customerSchema,
     );
   } catch (error) {
+    unstable_rethrow(error);
     if (error instanceof ApiError && [400, 404].includes(error.status)) {
       return null;
     }
@@ -64,6 +69,7 @@ export async function getWines({
     );
     return { status: 'ok', wines: items, nextCursor };
   } catch (error) {
+    unstable_rethrow(error);
     // q is checked before sending, so with a cursor a 400 means a bad or unknown cursor.
     if (cursor && error instanceof ApiError && error.status === 400) {
       return { status: 'invalid-cursor' };
@@ -108,6 +114,8 @@ export async function postOrderRequest(
         request: saveOrderRequestResponseSchema.parse(body),
       };
     }
+    // A session that ended while the form was open: back to the login page.
+    if (response.status === 401) redirect('/login');
     if (response.status === 400) {
       const { fieldErrors } = saveOrderRequestInvalidSchema.parse(body);
       return { status: 'invalid', fieldErrors };
@@ -119,7 +127,8 @@ export async function postOrderRequest(
       };
     }
     return { status: 'error' };
-  } catch {
+  } catch (error) {
+    unstable_rethrow(error);
     return { status: 'error' };
   }
 }

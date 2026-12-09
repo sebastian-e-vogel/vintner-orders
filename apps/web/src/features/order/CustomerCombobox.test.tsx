@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CustomerCombobox } from './CustomerCombobox';
@@ -170,6 +170,16 @@ describe('CustomerCombobox', () => {
     await screen.findByText(/Could not search customers/, {
       selector: 'p:not([role])',
     });
+  });
+
+  it('sends the user to /login when the session ended (401)', async () => {
+    const location = { href: '/' };
+    vi.stubGlobal('location', location);
+    vi.stubGlobal('fetch', fetchMock);
+    fetchMock.mockResolvedValue(new Response('{}', { status: 401 }));
+    const { user } = renderCombobox();
+    await user.type(input(), 'har');
+    await waitFor(() => expect(location.href).toBe('/login'));
   });
 
   it('announces the outcome in a status region', async () => {

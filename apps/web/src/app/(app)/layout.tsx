@@ -1,4 +1,5 @@
 import { Header } from '@/components/Header';
+import { UserMenu } from '@/features/auth/UserMenu';
 
 export default function AppLayout({ children }: LayoutProps<'/'>) {
   return (
@@ -9,7 +10,9 @@ export default function AppLayout({ children }: LayoutProps<'/'>) {
       >
         Skip to content
       </a>
-      <Header />
+      <Header>
+        <UserMenu />
+      </Header>
       <main
         id="main-content"
         className="mx-auto max-w-content px-8 py-8 has-[[data-wide]]:max-w-[90rem]"

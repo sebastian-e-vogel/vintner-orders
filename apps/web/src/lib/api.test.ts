@@ -2,6 +2,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError, apiFetch, apiRequest } from './api';
 
 const fetchMock = vi.fn();
+const jar = vi.hoisted(() => ({ token: undefined as string | undefined }));
+vi.mock('next/headers', () => ({
+  cookies: async () => ({
+    get: (name: string) =>
+      name === '__Host-sid' && jar.token ? { value: jar.token } : undefined,
+  }),
+}));
 const schema = {
   parse(data: unknown) {
     if (typeof data !== 'object' || data === null || !('ok' in data)) {
@@ -102,5 +109,52 @@ describe('ApiError', () => {
       message: 'API request failed: 400 /x',
     });
     await expect(apiFetch('/x', schema)).rejects.toBeInstanceOf(ApiError);
+  });
+});
+
+describe('session cookie', () => {
+  const sentCookie = () =>
+    (fetchMock.mock.calls[0][1].headers as Headers).get('Cookie');
+
+  afterEach(() => {
+    jar.token = undefined;
+  });
+
+  it('forwards the session as the Cookie header, keeping the caller headers', async () => {
+    jar.token = 'abc';
+    respond({ ok: true });
+    await apiRequest('/thing', { headers: { 'Idempotency-Key': 'k' } });
+    expect(sentCookie()).toBe('__Host-sid=abc');
+    expect(
+      (fetchMock.mock.calls[0][1].headers as Headers).get('Idempotency-Key'),
+    ).toBe('k');
+  });
+
+  it('sends no Cookie header without a session', async () => {
+    respond({ ok: true });
+    await apiRequest('/thing');
+    expect(sentCookie()).toBeNull();
+  });
+});
+
+describe('401 handling', () => {
+  it('redirects to /login on a 401', async () => {
+    respond({ statusCode: 401, message: 'Unauthorized' }, 401);
+    await expect(apiFetch('/thing', schema)).rejects.toThrow('NEXT_REDIRECT');
+  });
+
+  it('throws ApiError instead when asked to, carrying the API message', async () => {
+    respond({ statusCode: 401, message: 'Unauthorized' }, 401);
+    await expect(
+      apiFetch('/thing', schema, undefined, { onUnauthorized: 'throw' }),
+    ).rejects.toMatchObject({ status: 401, apiMessage: 'Unauthorized' });
+  });
+
+  it('carries the API message of a 429', async () => {
+    respond({ statusCode: 429, message: 'Too Many Requests' }, 429);
+    await expect(apiFetch('/thing', schema)).rejects.toMatchObject({
+      status: 429,
+      apiMessage: 'Too Many Requests',
+    });
   });
 });

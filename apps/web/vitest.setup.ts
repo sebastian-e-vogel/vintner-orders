@@ -1,8 +1,14 @@
 import '@testing-library/jest-dom/vitest';
 import { cleanup } from '@testing-library/react';
-import { afterEach } from 'vitest';
+import { afterEach, vi } from 'vitest';
 
 afterEach(cleanup);
+
+// cookies() needs a request scope; by default tests are signed out. A test that
+// needs a session mocks next/headers itself.
+vi.mock('next/headers', () => ({
+  cookies: async () => ({ get: () => undefined, set: vi.fn() }),
+}));
 
 // jsdom has no showModal/close; this stub also emulates initial focus and Esc.
 HTMLDialogElement.prototype.showModal = function () {

@@ -7,7 +7,7 @@ const navItems = [
   { href: '/settings', label: 'Settings' },
 ];
 
-export function Header() {
+export function Header({ children }: { children?: React.ReactNode }) {
   return (
     <header className="border-b border-border bg-surface">
       <div className="mx-auto flex max-w-content items-center justify-between px-8 py-3">
@@ -26,6 +26,7 @@ export function Header() {
             ))}
           </ul>
         </nav>
+        {children}
       </div>
     </header>
   );

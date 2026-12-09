@@ -1,4 +1,5 @@
 import { render, screen, within } from '@testing-library/react';
+import { redirect } from 'next/navigation';
 import { describe, expect, it, vi } from 'vitest';
 import {
   customersFixture as customers,
@@ -20,6 +21,7 @@ vi.mock('@/features/settings/api', () => ({
     changedAt: '2026-11-02T14:30:00.000Z',
   }),
 }));
+vi.mock('@/features/auth/api', () => ({ getCurrentUser: vi.fn() }));
 vi.mock('next/server', () => ({ connection: async () => {} }));
 vi.mock('@/features/order/api', () => ({
   getCustomer: vi.fn(
@@ -35,7 +37,8 @@ vi.mock('@/features/order/api', () => ({
   getRecentWines: vi.fn(async () => wines.slice(0, 2)),
   getLastTime: vi.fn(async () => null),
 }));
-vi.mock('next/navigation', () => ({
+vi.mock('next/navigation', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('next/navigation')>()),
   useRouter: () => ({ replace: vi.fn() }),
   useSearchParams: () => new URLSearchParams(),
 }));
@@ -110,6 +113,19 @@ describe('Home page', () => {
       Home({ searchParams: Promise.resolve({ customer: 'cus_harbour' }) }),
     ).rejects.toThrow('API down');
   });
+
+  it.each([
+    ['wines', getWines],
+    ['producers', getProducers],
+  ])(
+    'lets the redirect to /login through when the %s read gets a 401',
+    async (_name, read) => {
+      vi.mocked(read).mockImplementationOnce(async () => redirect('/login'));
+      await expect(Home({ searchParams: Promise.resolve({}) })).rejects.toThrow(
+        'NEXT_REDIRECT',
+      );
+    },
+  );
 
   it('asks the API for the search from ?q= and shows it in the input', async () => {
     vi.mocked(getWines).mockClear();

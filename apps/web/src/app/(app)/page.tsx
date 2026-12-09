@@ -1,5 +1,7 @@
+import { unstable_rethrow } from 'next/navigation';
 import { connection } from 'next/server';
 import { PageHeading } from '@/components/PageHeading';
+import { getCurrentUser } from '@/features/auth/api';
 import { saveOrderRequest } from '@/features/order/actions';
 import { NewOrderDraft } from '@/features/order/NewOrderDraft';
 import {
@@ -15,6 +17,12 @@ import { getInventoryPolicy } from '@/features/settings/api';
 type HomeProps = {
   searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
 };
+
+// A failed read becomes null, but a redirect to /login must still go through.
+function failedRead(error: unknown) {
+  unstable_rethrow(error);
+  return null;
+}
 
 export default async function Home({ searchParams }: HomeProps) {
   await connection();
@@ -34,12 +42,14 @@ export default async function Home({ searchParams }: HomeProps) {
       ? producerParam
       : undefined;
   const cursor = Array.isArray(cursorParam) ? cursorParam[0] : cursorParam;
-  const [{ policy }, result, producers, recentWines] = await Promise.all([
+  const [, { policy }, result, producers, recentWines] = await Promise.all([
+    // Each page checks the session itself: layouts do not re-run on navigation.
+    getCurrentUser(),
     getInventoryPolicy(),
     // null when the wines fail, so the draft and the search input stay on screen.
-    getWines({ q: validQuery(query), producer, cursor }).catch(() => null),
+    getWines({ q: validQuery(query), producer, cursor }).catch(failedRead),
     // null when the list fails: the select then shows only what the URL holds.
-    getProducers().catch(() => null),
+    getProducers().catch(failedRead),
     getRecentWines(),
   ]);
   // A repeated ?customer= is treated as no customer.
