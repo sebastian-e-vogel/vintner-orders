@@ -100,7 +100,7 @@ POSTGRES_DB=vintner_perf pnpm dev:api
 
 3. In another terminal: `pnpm bench baseline`. The label is optional (default `run`); lowercase letters, digits and hyphens, and it cannot end in `explain`.
 
-The file records p50, p95 and p99, requests per second and error rate per endpoint, plus the commit, date, CPU and RAM, and the k6 settings. The run takes about 7 minutes and exits non-zero when any endpoint has an error rate of 1% or more, so it can be scripted. Set `BENCH_BASE_URL` (default `http://localhost:3001`) when the API listens elsewhere.
+The file records p50, p95 and p99, requests per second and error rate per endpoint, plus the commit, date, CPU and RAM, and the k6 settings. The run takes about 7 minutes and exits non-zero when any endpoint has an error rate of 1% or more, so it can be scripted. `pnpm bench` signs in once as the seed rep (`marta.lindqvist@vintner.example`, password from `SEED_USER_PASSWORD` in the root `.env`) and sends that session cookie on every request. Set `BENCH_BASE_URL` (default `http://localhost:3001`) when the API listens elsewhere.
 
 Fixed load settings, the same on every run so results compare:
 
@@ -124,7 +124,7 @@ Things to know when comparing runs:
 
 ## API docs
 
-With the API running (`pnpm dev:api`), Swagger UI is at http://localhost:3001/docs and the raw OpenAPI document at http://localhost:3001/docs/openapi.json. They are generated from the Zod schemas in `packages/contracts`; see [ADR 0005](docs/adr/0005-openapi-from-zod-contracts.md). A new endpoint documents itself with `@ApiOperation` and `@ApiResponse({ standardSchema })` on its handler; the docs e2e test fails when a response schema is missing. No auth yet, and the docs are served in every environment.
+With the API running (`pnpm dev:api`), Swagger UI is at http://localhost:3001/docs and the raw OpenAPI document at http://localhost:3001/docs/openapi.json. They are generated from the Zod schemas in `packages/contracts`; see [ADR 0005](docs/adr/0005-openapi-from-zod-contracts.md). A new endpoint documents itself with `@ApiOperation` and `@ApiResponse({ standardSchema })` on its handler; the docs e2e test fails when a response schema is missing. Every endpoint except sign-in and `/health` needs a session (see [ADR 0007](docs/adr/0007-auth-sessions.md)); the docs themselves need none and are served in every environment.
 
 ## Status
 
