@@ -9,7 +9,7 @@ import {
   createPerfDatabaseIfMissing,
   seedScale,
 } from '../src/database/seed/scale-seed.js';
-import { CURRENT_SALES_REP_ID } from '../src/sales-reps/current-sales-rep.js';
+import { DEV_SALES_REP_ID } from '../src/database/seed/seed-data.js';
 
 const tiny = {
   wines: 60,
@@ -106,7 +106,7 @@ describe('scale seed', () => {
     expect(await count('SELECT count(*)::int n FROM settings')).toBe(1);
     expect(
       await count(
-        `SELECT count(*)::int n FROM sales_rep WHERE id = '${CURRENT_SALES_REP_ID}'`,
+        `SELECT count(*)::int n FROM sales_rep WHERE id = '${DEV_SALES_REP_ID}'`,
       ),
     ).toBe(1);
     // Every order and request has at least one line.
@@ -158,7 +158,7 @@ describe('scale seed', () => {
     );
 
     const [current] = await dataSource.query<{ share: string }[]>(
-      `SELECT avg((sales_rep_id = '${CURRENT_SALES_REP_ID}')::int) share FROM historical_order`,
+      `SELECT avg((sales_rep_id = '${DEV_SALES_REP_ID}')::int) share FROM historical_order`,
     );
     expect(Number(current.share)).toBeGreaterThan(0.2);
     expect(Number(current.share)).toBeLessThan(0.3);

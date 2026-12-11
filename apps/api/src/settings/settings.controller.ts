@@ -1,6 +1,7 @@
 import { Body, Controller, Get, Put } from '@nestjs/common';
-import { ApiOperation, ApiResponse } from '@nestjs/swagger';
+import { ApiCookieAuth, ApiOperation, ApiResponse } from '@nestjs/swagger';
 import {
+  errorResponseSchema,
   inventoryPolicyResponseSchema,
   saveOrderRequestInvalidSchema,
   updateInventoryPolicyRequestSchema,
@@ -9,6 +10,12 @@ import {
 } from '@vintner/contracts';
 import { InventoryPolicyService } from './inventory-policy.service.js';
 
+@ApiCookieAuth()
+@ApiResponse({
+  status: 401,
+  description: 'No valid session',
+  standardSchema: errorResponseSchema,
+})
 @Controller('settings/inventory-policy')
 export class SettingsController {
   constructor(private readonly inventoryPolicy: InventoryPolicyService) {}

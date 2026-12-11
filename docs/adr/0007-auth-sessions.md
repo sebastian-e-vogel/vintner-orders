@@ -13,7 +13,9 @@ Phase 3 of the roadmap adds login and roles. Per ADR 0006 the browser never call
 - Endpoints: `POST /auth/sign-in` (public), `POST /auth/sign-out` (204), `GET /auth/me`. A wrong password and an unknown email give the same 401 body, and an unknown email costs the same time as a wrong password.
 - Throttling: 5 sign-in attempts per minute, keyed by the lowercased, trimmed email. Not by IP, because every sign-in reaches the API from the Next server, so all users would share one bucket. The cost is that someone can lock out a known email for a minute; there is no per-IP limit.
 - Emails are trimmed and lowercased by the contract and the seeds (no `citext`).
-- The authentication guard is not global yet: only `AuthController` applies it, so existing endpoints work without a cookie. The ticket that enforces sessions everywhere turns `globalGuard` on and marks the public routes (`/health`, `/docs`, sign-in) with `@Public()`. Roles are not checked yet.
+- The authentication guard is global: every endpoint needs a session except `POST /auth/sign-in` and `GET /health`, which carry `@Public()`. `/docs` is served by Swagger outside Nest's guard, so it needs no marker. Every other handler documents the cookie and a 401. Roles are not checked yet.
+- Rep-owned data uses the signed-in user's `salesRepId`. An admin has no sales rep: saving an order request gives 403 and recent wines are `[]` until a later ticket lets an admin choose a rep.
+- A sign-in request that carries an existing session cookie replaces only that session; the user's other sessions stay valid.
 
 ## How identity crosses the two hops
 1. Browser to Next: the browser holds a cookie that Next sets and reads. Next decides its attributes.
@@ -23,5 +25,5 @@ Phase 3 of the roadmap adds login and roles. Per ADR 0006 the browser never call
 
 ## Consequences
 - Sign-out and expiry are enforced by the API, not by a cookie lifetime.
-- Next must treat the session as opaque: forward it, and clear its own cookie on a 401.
+- Next must treat the session as opaque: forward it, and send the user to the login page on a 401. A stale cookie stays until the next sign-in overwrites it, because cookies cannot be changed while rendering.
 - Alternatives rejected: JWTs (cannot be revoked at sign-out), an in-memory session store (the package refuses it in production), a throttle key by IP.

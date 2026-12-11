@@ -15,7 +15,6 @@ import { OrderRequest, OrderRequestItem } from '../database/entities/index.js';
 import { InventoryPolicy } from '../database/entities/order-request.entity.js';
 import { invalidRequest } from '../common/invalid-request.js';
 import { CustomersService } from '../customers/customers.service.js';
-import { SalesRepsService } from '../sales-reps/sales-reps.service.js';
 import { WinesService } from '../wines/wines.service.js';
 import { InventoryPolicyService } from '../settings/inventory-policy.service.js';
 
@@ -71,12 +70,12 @@ export class OrderRequestsService {
     private readonly inventoryPolicy: InventoryPolicyService,
     private readonly customers: CustomersService,
     private readonly wines: WinesService,
-    private readonly salesReps: SalesRepsService,
   ) {}
 
   save(
     idempotencyKey: string,
     body: OrderRequestBody,
+    salesRepId: string,
   ): Promise<SaveOrderRequestResponse> {
     const key = idempotencyKey.toLowerCase();
     const requestHash = hashBody(body);
@@ -131,7 +130,7 @@ export class OrderRequestsService {
         idempotencyKey: key,
         requestHash,
         customerId,
-        salesRepId: (await this.salesReps.getCurrent(manager)).id,
+        salesRepId,
         contactName: body.contactName,
         phone: body.phone,
         notes: body.notes,

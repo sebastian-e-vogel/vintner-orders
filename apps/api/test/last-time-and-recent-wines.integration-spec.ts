@@ -16,8 +16,7 @@ import {
   Wine,
 } from '../src/database/entities/index.js';
 import { InventoryPolicy } from '../src/database/entities/order-request.entity.js';
-import { CURRENT_SALES_REP_ID } from '../src/sales-reps/current-sales-rep.js';
-import { SalesRepsService } from '../src/sales-reps/sales-reps.service.js';
+import { DEV_SALES_REP_ID } from '../src/database/seed/seed-data.js';
 import { RecentWinesService } from '../src/wines/recent-wines.service.js';
 
 const uuid = (n: number) =>
@@ -47,10 +46,7 @@ describe('last time and recent wines queries', () => {
     await dataSource.initialize();
     await dataSource.runMigrations();
     customers = new CustomersService(dataSource.getRepository(Customer));
-    recent = new RecentWinesService(
-      new SalesRepsService(dataSource.getRepository(SalesRep)),
-      dataSource.getRepository(Wine),
-    );
+    recent = new RecentWinesService(dataSource.getRepository(Wine));
   });
 
   afterAll(async () => {
@@ -63,7 +59,7 @@ describe('last time and recent wines queries', () => {
       'TRUNCATE order_request_item, order_request, historical_order_item, historical_order, wine, customer, sales_rep CASCADE',
     );
     await dataSource.getRepository(SalesRep).save([
-      { id: CURRENT_SALES_REP_ID, name: 'Marta', email: 'm@example.com' },
+      { id: DEV_SALES_REP_ID, name: 'Marta', email: 'm@example.com' },
       { id: OTHER_REP, name: 'Other', email: 'o@example.com' },
     ]);
     await dataSource.getRepository(Customer).save({
@@ -91,7 +87,7 @@ describe('last time and recent wines queries', () => {
   const addOrder = async (
     at: Date,
     lines: [number, number][],
-    { id = uuid(nextId++), repId = CURRENT_SALES_REP_ID } = {},
+    { id = uuid(nextId++), repId = DEV_SALES_REP_ID } = {},
   ) => {
     await dataSource
       .getRepository(HistoricalOrder)
@@ -109,7 +105,7 @@ describe('last time and recent wines queries', () => {
   const addRequest = async (
     at: Date,
     lines: [number, number][],
-    { id = uuid(nextId++), repId = CURRENT_SALES_REP_ID } = {},
+    { id = uuid(nextId++), repId = DEV_SALES_REP_ID } = {},
   ) => {
     await dataSource.getRepository(OrderRequest).save({
       id,
@@ -232,13 +228,8 @@ describe('last time and recent wines queries', () => {
   });
 
   describe('recent wines', () => {
-    it('fails clearly when the current rep is missing', async () => {
-      await dataSource.query('TRUNCATE sales_rep CASCADE');
-      await expect(recent.list()).rejects.toThrow(/Run the seed/);
-    });
-
     it('returns an empty list without history', async () => {
-      await expect(recent.list()).resolves.toEqual([]);
+      await expect(recent.list(DEV_SALES_REP_ID)).resolves.toEqual([]);
     });
 
     it('returns fewer than 10 wines when there are fewer', async () => {
@@ -247,7 +238,7 @@ describe('last time and recent wines queries', () => {
       await addOrder(day(1), [[1, 1]]);
       await addRequest(day(2), [[2, 1]]);
 
-      const result = await recent.list();
+      const result = await recent.list(DEV_SALES_REP_ID);
 
       expect(result.map((w) => w.id)).toEqual([uuid(2), uuid(1)]);
       expect(result[0]).toEqual({
@@ -269,7 +260,7 @@ describe('last time and recent wines queries', () => {
       await addRequest(day(3), [[3, 1]]);
       await addOrder(day(4), [[1, 1]]);
 
-      const result = await recent.list();
+      const result = await recent.list(DEV_SALES_REP_ID);
 
       expect(result.map((w) => w.id)).toEqual([uuid(1), uuid(3), uuid(2)]);
     });
@@ -281,7 +272,7 @@ describe('last time and recent wines queries', () => {
         [1, 1],
       ]);
 
-      const result = await recent.list();
+      const result = await recent.list(DEV_SALES_REP_ID);
 
       expect(result.map((w) => w.id)).toEqual([uuid(1), uuid(2)]);
     });
@@ -295,7 +286,7 @@ describe('last time and recent wines queries', () => {
       await addOrder(day(22), [[2, 1]]);
       await addRequest(day(23), [[2, 1]]);
 
-      const result = await recent.list();
+      const result = await recent.list(DEV_SALES_REP_ID);
 
       expect(result).toHaveLength(10);
       expect(result.map((w) => w.id)).toEqual(
@@ -309,7 +300,7 @@ describe('last time and recent wines queries', () => {
       await addOrder(day(5), [[2, 1]], { repId: OTHER_REP });
       await addRequest(day(6), [[3, 1]], { repId: OTHER_REP });
 
-      const result = await recent.list();
+      const result = await recent.list(DEV_SALES_REP_ID);
 
       expect(result.map((w) => w.id)).toEqual([uuid(1)]);
     });
@@ -338,7 +329,7 @@ describe('last time and recent wines queries', () => {
       ]);
       await addOrder(day(1), [[7, 1]]);
 
-      const result = await recent.list();
+      const result = await recent.list(DEV_SALES_REP_ID);
 
       expect(result.map((w) => w.id)).toEqual(
         [14, 1, 2, 3, 4, 5, 6, 8, 9, 10].map(uuid),
@@ -351,7 +342,7 @@ describe('last time and recent wines queries', () => {
       await addOrder(day(1), [[1, 1]]);
       await addRequest(day(30), [[1, 1]]);
 
-      const result = await recent.list();
+      const result = await recent.list(DEV_SALES_REP_ID);
 
       expect(result.map((w) => w.id)).toEqual(
         [1, 12, 11, 10, 9, 8, 7, 6, 5, 4].map(uuid),
@@ -366,7 +357,7 @@ describe('last time and recent wines queries', () => {
       ]);
       for (let n = 3; n <= 15; n++) await addOrder(day(n), [[n, 1]]);
 
-      const result = await recent.list();
+      const result = await recent.list(DEV_SALES_REP_ID);
 
       expect(result.map((w) => w.id)).toEqual(
         [15, 14, 13, 12, 11, 10, 9, 8, 7, 6].map(uuid),
@@ -379,11 +370,15 @@ describe('last time and recent wines queries', () => {
       await addOrder(day(1), [[1, 1]]);
       for (let k = 0; k < 200; k++)
         await addOrder(day(2 + k), [[2 + (k % 9), 1]]);
-      expect((await recent.list()).map((w) => w.id)).not.toContain(uuid(1));
+      expect(
+        (await recent.list(DEV_SALES_REP_ID)).map((w) => w.id),
+      ).not.toContain(uuid(1));
 
       // Requests have their own window, so an old request still brings wine 1 back.
       await addRequest(day(1), [[1, 1]]);
-      expect((await recent.list()).map((w) => w.id)).toContain(uuid(1));
+      expect((await recent.list(DEV_SALES_REP_ID)).map((w) => w.id)).toContain(
+        uuid(1),
+      );
     });
   });
 });

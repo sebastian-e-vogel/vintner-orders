@@ -1,9 +1,4 @@
-import {
-  AuthenticationGuard,
-  CurrentUser,
-  Public,
-  SignInService,
-} from '@nestjs/authentication';
+import { CurrentUser, Public, SignInService } from '@nestjs/authentication';
 import {
   Body,
   Controller,
@@ -27,9 +22,7 @@ import { AuthService } from './auth.service.js';
 import { toCurrentUser } from './current-user.js';
 import { EmailThrottlerGuard } from './email-throttler.guard.js';
 
-// The guard is applied here, not globally: the other endpoints do not require a session yet.
 @Controller('auth')
-@UseGuards(AuthenticationGuard)
 export class AuthController {
   constructor(
     private readonly auth: AuthService,
