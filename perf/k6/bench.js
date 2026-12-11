@@ -69,7 +69,9 @@ export const options = {
 
 http.setResponseCallback(http.expectedStatuses(200));
 
-const text = { responseType: 'text' };
+// scripts/bench.mjs signs in once and passes the session cookie here.
+const cookie = __ENV.BENCH_COOKIE;
+const text = { responseType: 'text', headers: { Cookie: cookie } };
 
 export function setup() {
   const get = (path) => http.get(`${BASE_URL}${path}`, text);
@@ -124,7 +126,10 @@ export function read() {
   const warmup = Date.now() - startedAt() < 10_000;
   const endpoint = warmup ? 'warmup' : name;
   track(
-    http.get(`${BASE_URL}${READS[name]}`, { tags: { endpoint } }),
+    http.get(`${BASE_URL}${READS[name]}`, {
+      tags: { endpoint },
+      headers: { Cookie: cookie },
+    }),
     endpoint,
   );
 }
@@ -157,6 +162,7 @@ export function post(data) {
   const params = {
     headers: {
       'Content-Type': 'application/json',
+      Cookie: cookie,
       'Idempotency-Key': uuidV4(),
     },
     tags: { endpoint: 'requests_post' },
