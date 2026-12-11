@@ -74,7 +74,7 @@ test.describe('signed in', () => {
     await combobox.fill('Taverna');
     await expect(page.getByRole('option').first()).toBeVisible();
     // The API does not require a session on /customers yet (#122), so a bad cookie
-    // would still be answered; with no cookie the route handler answers 401 itself.
+    // would still be answered; with no cookie the proxy answers 401 itself.
     await context.clearCookies();
     await combobox.fill('Taverna Alba');
     await expect(page).toHaveURL(/\/login$/);
