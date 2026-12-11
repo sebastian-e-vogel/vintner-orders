@@ -55,7 +55,6 @@ describe('SignInForm', () => {
     ['invalid_credentials', 'Email or password is incorrect.'],
     ['too_many_attempts', 'Too many attempts. Wait a minute and try again.'],
     ['failed', 'Sign-in failed. Try again.'],
-    ['not_connected', "Sign-in isn't connected yet."],
   ] as const)('shows the %s message', async (reason, message) => {
     const action = vi.fn(async (): Promise<SignInState> => ({
       status: 'error',
@@ -66,7 +65,7 @@ describe('SignInForm', () => {
     render(<SignInForm action={action} />);
     await fillIn(user, 'ana@example.com', 'secret');
     await user.click(screen.getByRole('button', { name: 'Sign in' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent(message);
+    expect(await screen.findByText(message)).toBeInTheDocument();
   });
 
   it('keeps the email and clears the password after an error', async () => {
@@ -102,6 +101,9 @@ describe('SignInForm', () => {
     await user.click(button);
     expect(action).toHaveBeenCalledTimes(1);
     finish({ status: 'error', email: 'ana@example.com', reason: 'failed' });
-    expect(await screen.findByRole('alert')).toHaveTextContent('failed');
+    // The alert region is always rendered (empty), so wait for the message itself.
+    expect(
+      await screen.findByText('Sign-in failed. Try again.'),
+    ).toBeInTheDocument();
   });
 });

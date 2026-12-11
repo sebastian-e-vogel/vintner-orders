@@ -10,19 +10,13 @@ export type SignInState =
   | {
       status: 'error';
       email: string;
-      // not_connected is temporary: #121 replaces it with the real API call.
-      reason:
-        | 'invalid_credentials'
-        | 'too_many_attempts'
-        | 'failed'
-        | 'not_connected';
+      reason: 'invalid_credentials' | 'too_many_attempts' | 'failed';
     };
 
 export const formErrorMessages = {
   invalid_credentials: 'Email or password is incorrect.',
   too_many_attempts: 'Too many attempts. Wait a minute and try again.',
   failed: 'Sign-in failed. Try again.',
-  not_connected: "Sign-in isn't connected yet.",
 };
 
 // Returns the invalid state, or null when the body is valid.

@@ -45,3 +45,10 @@ describe('Header navigation', () => {
     expect(screen.queryByRole('link', { current: 'page' })).toBeNull();
   });
 });
+
+describe('Header slot', () => {
+  it('renders what the layout passes in', () => {
+    render(<Header>user menu</Header>);
+    expect(screen.getByText('user menu')).toBeInTheDocument();
+  });
+});

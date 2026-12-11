@@ -275,8 +275,13 @@ describe('postOrderRequest', () => {
     const [url, init] = fetchMock.mock.calls[0];
     expect(url).toBe('http://api.test/order-requests');
     expect(init.method).toBe('POST');
-    expect(init.headers['Idempotency-Key']).toBe(key);
+    expect(init.headers.get('Idempotency-Key')).toBe(key);
     expect(JSON.parse(init.body)).toEqual(input);
+  });
+
+  it('401: goes to /login instead of showing an error', async () => {
+    respond({ statusCode: 401, message: 'Unauthorized' }, 401);
+    await expect(postOrderRequest(input, key)).rejects.toThrow('NEXT_REDIRECT');
   });
 
   it('201: saved', async () => {

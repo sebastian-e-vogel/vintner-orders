@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { authFile } from './users';
 import { ensureSavedRequests, saveRequest, setPolicy, wineIds } from './api';
 
 test.describe.configure({ mode: 'serial' });
@@ -14,7 +15,8 @@ test.describe('with two more saved requests', () => {
   let before = 0;
 
   test.beforeAll(async ({ browser, request }) => {
-    const page = await browser.newPage();
+    // browser.newPage() ignores the project's storage state.
+    const page = await browser.newPage({ storageState: authFile('rep') });
     try {
       before = await savedCount(page);
     } finally {

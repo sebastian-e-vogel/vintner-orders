@@ -25,6 +25,12 @@ export function useCustomerSearch(query: string): CustomerSearch {
           `/api/customers?q=${encodeURIComponent(query)}`,
           { signal },
         );
+        if (response.status === 401) {
+          // The session ended: a fetch cannot follow a redirect to a page, so navigate.
+          // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- hard navigation drops the stale client state
+          window.location.href = '/login';
+          return;
+        }
         if (!response.ok) throw new Error(String(response.status));
         // Our own route handler already parsed this with the contract.
         const customers = (await response.json()) as Customer[];

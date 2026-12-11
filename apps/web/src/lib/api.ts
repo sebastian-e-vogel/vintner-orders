@@ -1,6 +1,12 @@
 import 'server-only';
 
-// Server-only (see ADR 0006): the only place that reads API_URL.
+import { errorResponseSchema } from '@vintner/contracts';
+import { cookies } from 'next/headers';
+import { redirect } from 'next/navigation';
+import { SESSION_COOKIE } from './session';
+
+// Server-only (see ADR 0006): the only place that reads API_URL and the only
+// place that forwards the session cookie, so every server-side call carries it.
 export async function apiRequest(
   path: string,
   init?: RequestInit,
@@ -11,26 +17,50 @@ export async function apiRequest(
       'API_URL is not set. Copy apps/web/.env.example to apps/web/.env.local.',
     );
   }
-  return fetch(`${apiUrl}${path}`, { ...init, cache: 'no-store' });
+  const headers = new Headers(init?.headers);
+  const token = (await cookies()).get(SESSION_COOKIE)?.value;
+  if (token) headers.set('Cookie', `${SESSION_COOKIE}=${token}`);
+  return fetch(`${apiUrl}${path}`, { ...init, headers, cache: 'no-store' });
 }
 
 export class ApiError extends Error {
   constructor(
     readonly status: number,
     path: string,
+    // The API's own `message`, when its error body has one.
+    readonly apiMessage?: string,
   ) {
-    super(`API request failed: ${status} ${path}`);
+    super(
+      `API request failed: ${status} ${path}${apiMessage ? `: ${apiMessage}` : ''}`,
+    );
   }
 }
+
+async function apiMessage(response: Response) {
+  try {
+    return errorResponseSchema.parse(await response.json()).message;
+  } catch {
+    return undefined;
+  }
+}
+
+type ApiFetchOptions = {
+  // 'redirect' sends the user to /login. Route handlers use 'throw' to answer 401 JSON.
+  onUnauthorized?: 'redirect' | 'throw';
+};
 
 export async function apiFetch<T>(
   path: string,
   schema: { parse: (data: unknown) => T },
   init?: RequestInit,
+  { onUnauthorized = 'redirect' }: ApiFetchOptions = {},
 ): Promise<T> {
   const response = await apiRequest(path, init);
   if (!response.ok) {
-    throw new ApiError(response.status, path);
+    if (response.status === 401 && onUnauthorized === 'redirect') {
+      redirect('/login');
+    }
+    throw new ApiError(response.status, path, await apiMessage(response));
   }
   return schema.parse(await response.json());
 }
