@@ -168,8 +168,8 @@ test.describe('signed out', () => {
     context,
   }) => {
     await page.goto('/login');
-    // Admin, not rep: a new sign-in can end the user's other sessions, and the
-    // other specs share the rep session. Nothing after this spec uses admin.
+    // Signed out, so this sign-in gets its own session and sign-out ends only that one.
+    // Admin, not rep, so the rep session the other specs share is never involved.
     await submitSignIn(page, users.admin.email, seedPassword());
     await expect(page).toHaveURL('/');
     await expect(

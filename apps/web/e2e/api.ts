@@ -13,7 +13,7 @@ export const wineIds = {
 };
 
 // The Cookie header of the rep session that the setup project saved. Signing in to
-// the API again would end that session (the API keeps one live session per user).
+// the API from this request context would send that cookie and replace the session the specs share.
 export function sessionHeaders() {
   const { cookies } = JSON.parse(readFileSync(authFile('rep'), 'utf8')) as {
     cookies: { name: string; value: string }[];
