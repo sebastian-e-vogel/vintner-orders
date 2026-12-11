@@ -5,7 +5,7 @@ import {
   Settings,
   Wine,
 } from '../src/database/entities/index.js';
-import { CURRENT_SALES_REP_ID } from '../src/sales-reps/current-sales-rep.js';
+import { DEV_SALES_REP_ID } from '../src/database/seed/seed-data.js';
 import { InventoryPolicy } from '../src/database/entities/order-request.entity.js';
 
 // The only place that knows the wine columns.
@@ -29,7 +29,7 @@ export async function seedOrderData(
     'TRUNCATE order_request_item, order_request, wine, customer, sales_rep, settings CASCADE',
   );
   await dataSource.getRepository(SalesRep).insert({
-    id: CURRENT_SALES_REP_ID,
+    id: DEV_SALES_REP_ID,
     name: 'Rep',
     email: 'rep@example.com',
   });
