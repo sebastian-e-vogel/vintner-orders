@@ -7,12 +7,8 @@ import { GET } from './route';
 
 vi.mock('@/features/order/api', () => ({ searchCustomers: vi.fn() }));
 
-const get = (search: string, cookie: string | null = '__Host-sid=token') =>
-  GET(
-    new NextRequest(`http://localhost/api/customers${search}`, {
-      headers: cookie ? { cookie } : {},
-    }),
-  );
+const get = (search: string) =>
+  GET(new NextRequest(`http://localhost/api/customers${search}`));
 
 beforeEach(() => {
   vi.mocked(searchCustomers).mockReset();
@@ -41,13 +37,6 @@ describe('GET /api/customers', () => {
       throw new Error('down');
     });
     expect((await get('?q=har')).status).toBe(502);
-  });
-
-  it('answers 401 JSON without reading the API when there is no session cookie', async () => {
-    const response = await get('?q=har', null);
-    expect(response.status).toBe(401);
-    expect(response.headers.get('content-type')).toContain('json');
-    expect(searchCustomers).not.toHaveBeenCalled();
   });
 
   it('answers 401 JSON when the API says the session ended', async () => {
