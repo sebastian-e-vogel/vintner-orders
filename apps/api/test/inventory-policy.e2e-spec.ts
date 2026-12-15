@@ -10,6 +10,7 @@ describe('Inventory policy (e2e)', () => {
   let app: INestApplication<App>;
   let dataSource: DataSource;
   let cookie: string;
+  let repCookie: string;
 
   beforeAll(async () => {
     const moduleFixture = await Test.createTestingModule({
@@ -18,7 +19,8 @@ describe('Inventory policy (e2e)', () => {
     app = moduleFixture.createNestApplication();
     await app.init();
     dataSource = app.get(DataSource);
-    cookie = (await createUserWithSession(app)).cookie;
+    cookie = (await createUserWithSession(app, { role: 'admin' })).cookie;
+    repCookie = (await createUserWithSession(app)).cookie;
   });
 
   afterAll(async () => {
@@ -32,7 +34,44 @@ describe('Inventory policy (e2e)', () => {
     );
   });
 
-  const server = () => request.agent(app.getHttpServer()).set('Cookie', cookie);
+  const server = (as = cookie) =>
+    request.agent(app.getHttpServer()).set('Cookie', as);
+
+  it.each([
+    ['admin', () => cookie],
+    ['rep', () => repCookie],
+  ])('GET works for a %s', async (_role, as) => {
+    await server(as()).get('/settings/inventory-policy').expect(200);
+  });
+
+  it('PUT by a rep gets 403 and keeps the policy', async () => {
+    const res = await server(repCookie)
+      .put('/settings/inventory-policy')
+      .send({ policy: 'flexible' })
+      .expect(403);
+    expect(res.body).toEqual({
+      statusCode: 403,
+      message: 'Forbidden resource',
+      error: 'Forbidden',
+    });
+    const get = await server().get('/settings/inventory-policy').expect(200);
+    expect(get.body.policy).toBe('strict');
+  });
+
+  it('PUT by a rep with an invalid body gets 403, not 400', async () => {
+    await server(repCookie)
+      .put('/settings/inventory-policy')
+      .send({ policy: 'lenient' })
+      .expect(403);
+    await server(repCookie).put('/settings/inventory-policy').expect(403);
+  });
+
+  it('PUT without a session gets 401', async () => {
+    await request(app.getHttpServer())
+      .put('/settings/inventory-policy')
+      .send({ policy: 'flexible' })
+      .expect(401);
+  });
 
   it('GET returns the policy and updatedAt', async () => {
     const res = await server().get('/settings/inventory-policy').expect(200);
