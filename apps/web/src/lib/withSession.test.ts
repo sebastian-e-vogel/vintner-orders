@@ -37,13 +37,15 @@ describe('withSession', () => {
     expect(await response.json()).toEqual({ error: 'Not signed in.' });
   });
 
-  it('answers 401 JSON for apiFetch without onUnauthorized', async () => {
+  it('answers 401 JSON for apiFetch with onUnauthorized throw', async () => {
     vi.stubGlobal(
       'fetch',
       vi.fn(async () => new Response('{}', { status: 401 })),
     );
     const response = await withSession(async () =>
-      Response.json(await apiFetch('/x', schema)),
+      Response.json(
+        await apiFetch('/x', schema, undefined, { onUnauthorized: 'throw' }),
+      ),
     )(request, undefined);
     expect(response.status).toBe(401);
   });

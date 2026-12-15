@@ -22,6 +22,9 @@ export function searchCustomers(q: string) {
   return apiFetch(
     `/customers?q=${encodeURIComponent(q)}&limit=10`,
     customerListSchema,
+    undefined,
+    // The route handler's withSession answers the 401 as JSON; a redirect would not.
+    { onUnauthorized: 'throw' },
   );
 }
 

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ApiError, apiFetch, apiRequest, inRouteHandler } from './api';
+import { ApiError, apiFetch, apiRequest } from './api';
 
 const fetchMock = vi.fn();
 const jar = vi.hoisted(() => ({ token: undefined as string | undefined }));
@@ -148,13 +148,6 @@ describe('401 handling', () => {
     await expect(
       apiFetch('/thing', schema, undefined, { onUnauthorized: 'throw' }),
     ).rejects.toMatchObject({ status: 401, apiMessage: 'Unauthorized' });
-  });
-
-  it('throws instead of redirecting inside a route handler', async () => {
-    respond({ statusCode: 401, message: 'Unauthorized' }, 401);
-    await expect(
-      inRouteHandler(() => apiFetch('/thing', schema)),
-    ).rejects.toMatchObject({ status: 401 });
   });
 
   it('carries the API message of a 429', async () => {

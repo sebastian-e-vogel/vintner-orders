@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { ApiError } from '@/lib/api';
 import {
   getCustomer,
   searchCustomers,
@@ -164,6 +165,15 @@ describe.each([
   ])('rejects a malformed response: %s', async (_case, body) => {
     respond(body);
     await expect(read()).rejects.toThrow();
+  });
+});
+
+describe('searchCustomers', () => {
+  it('throws an ApiError on a 401 instead of redirecting', async () => {
+    respond({ message: 'Unauthorized' }, 401);
+    const error = await searchCustomers('mar').catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(ApiError);
+    expect(error).toMatchObject({ status: 401 });
   });
 });
 

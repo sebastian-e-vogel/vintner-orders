@@ -2,7 +2,7 @@ import 'server-only';
 
 import { unstable_rethrow } from 'next/navigation';
 import type { NextRequest } from 'next/server';
-import { ApiError, inRouteHandler } from './api';
+import { ApiError } from './api';
 
 // Route handlers answer an ended session with 401 JSON (ADR 0006); Next's own
 // control-flow errors (notFound, redirect) pass through.
@@ -11,7 +11,7 @@ export function withSession<C = unknown>(
 ) {
   return async (request: NextRequest, context: C) => {
     try {
-      return await inRouteHandler(() => handler(request, context));
+      return await handler(request, context);
     } catch (error) {
       if (error instanceof ApiError && error.status === 401) {
         return Response.json({ error: 'Not signed in.' }, { status: 401 });
