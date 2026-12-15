@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import type { APIRequestContext } from '@playwright/test';
-import { authFile } from './users';
+import { authFile, type Role } from './users';
 
 export const API_URL = 'http://localhost:3101';
 
@@ -12,14 +12,14 @@ export const wineIds = {
   outOfStock: 'b1000000-0000-4000-8000-000000000006',
 };
 
-// The Cookie header of the rep session that the setup project saved. Signing in to
+// The Cookie header of the session that the setup project saved for a role. Signing in to
 // the API from this request context would send that cookie and replace the session the specs share.
-export function sessionHeaders() {
-  const { cookies } = JSON.parse(readFileSync(authFile('rep'), 'utf8')) as {
+export function sessionHeaders(role: Role = 'rep') {
+  const { cookies } = JSON.parse(readFileSync(authFile(role), 'utf8')) as {
     cookies: { name: string; value: string }[];
   };
   const session = cookies.find((cookie) => cookie.name === '__Host-sid');
-  if (!session) throw new Error('No session in the saved rep state');
+  if (!session) throw new Error(`No session in the saved ${role} state`);
   return { Cookie: `__Host-sid=${session.value}` };
 }
 
@@ -28,7 +28,7 @@ export async function setPolicy(
   policy: 'strict' | 'flexible',
 ) {
   const response = await request.put(`${API_URL}/settings/inventory-policy`, {
-    headers: sessionHeaders(),
+    headers: sessionHeaders('admin'),
     data: { policy },
   });
   if (!response.ok()) throw new Error(`Could not set policy ${policy}`);

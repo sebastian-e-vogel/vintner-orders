@@ -1,5 +1,9 @@
 import { expect, test, type Page } from '@playwright/test';
 import { setPolicy } from './api';
+import { authFile } from './users';
+
+// Only an admin can change the policy.
+test.use({ storageState: authFile('admin') });
 
 // Policy is global state: put it back even when a test fails midway.
 test.afterEach(async ({ request }) => {

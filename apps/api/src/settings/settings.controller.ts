@@ -8,6 +8,7 @@ import {
   type InventoryPolicyResponse,
   type UpdateInventoryPolicyRequest,
 } from '@vintner/contracts';
+import { Roles } from '../auth/roles.js';
 import { InventoryPolicyService } from './inventory-policy.service.js';
 
 @ApiCookieAuth()
@@ -32,6 +33,7 @@ export class SettingsController {
   }
 
   @Put()
+  @Roles('admin')
   @ApiOperation({ summary: 'Set the inventory policy' })
   @ApiResponse({
     status: 200,
@@ -42,6 +44,11 @@ export class SettingsController {
     status: 400,
     description: 'Invalid request',
     standardSchema: saveOrderRequestInvalidSchema,
+  })
+  @ApiResponse({
+    status: 403,
+    description: 'Only an admin can change the policy',
+    standardSchema: errorResponseSchema,
   })
   update(
     @Body({ schema: updateInventoryPolicyRequestSchema })

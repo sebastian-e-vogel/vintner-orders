@@ -93,6 +93,13 @@ describe('API docs (e2e)', () => {
     expect(operations.map(([name]) => name).sort()).toEqual(registered.sort());
   });
 
+  it('documents 403 on the admin-only inventory policy update', () => {
+    const op = (m: string) =>
+      spec.paths['/settings/inventory-policy'][m].responses;
+    expect(op('put')['403']?.content).toBeDefined();
+    expect(op('get')['403']).toBeUndefined();
+  });
+
   // The only routes that work without a session; /docs is outside Nest's guard.
   const publicOperations = ['post /auth/sign-in', 'get /health'];
 
