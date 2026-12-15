@@ -93,15 +93,65 @@ describe('API docs (e2e)', () => {
     expect(operations.map(([name]) => name).sort()).toEqual(registered.sort());
   });
 
-  it('documents the session cookie only on the endpoints that need it', () => {
+  // The only routes that work without a session; /docs is outside Nest's guard.
+  const publicOperations = ['post /auth/sign-in', 'get /health'];
+
+  it('documents the session cookie and a 401 on every operation except the public ones', () => {
     expect(spec.components?.securitySchemes?.['cookie']).toMatchObject({
       type: 'apiKey',
       in: 'cookie',
     });
-    const secured = operations
-      .filter(([, op]) => op.security?.length)
-      .map(([name]) => name);
-    expect(secured.sort()).toEqual(['get /auth/me', 'post /auth/sign-out']);
+    const nonPublic = operations.filter(
+      ([name]) => !publicOperations.includes(name),
+    );
+    expect(nonPublic.length).toBeGreaterThan(0);
+    expect(
+      nonPublic.filter(([, op]) => !op.security?.length).map(([n]) => n),
+    ).toEqual([]);
+    expect(
+      nonPublic
+        .filter(([, op]) => op.responses['401']?.content === undefined)
+        .map(([n]) => n),
+    ).toEqual([]);
+    expect(
+      operations
+        .filter(([name]) => publicOperations.includes(name))
+        .filter(([, op]) => op.security?.length)
+        .map(([n]) => n),
+    ).toEqual([]);
+  });
+
+  it('answers 401 on every non-public operation without a session', async () => {
+    const uuid = '00000000-0000-4000-8000-000000000001';
+    const statuses: Record<string, number> = {};
+    for (const [name] of operations) {
+      if (publicOperations.includes(name)) continue;
+      const [method, path] = name.split(' ');
+      const url = path.replace(/\{\w+\}/g, uuid);
+      statuses[name] = (
+        await request(app.getHttpServer())[method as 'get' | 'post' | 'put'](
+          url,
+        )
+      ).status;
+    }
+    expect(Object.values(statuses).length).toBeGreaterThan(0);
+    expect(
+      Object.entries(statuses).filter(([, status]) => status !== 401),
+    ).toEqual([]);
+  });
+
+  it('answers 401 for a cookie the API does not know', async () => {
+    const res = await request(app.getHttpServer())
+      .get('/wines')
+      .set('Cookie', '__Host-sid=unknown-token');
+    expect(res.status).toBe(401);
+  });
+
+  it('serves /health, /docs and the OpenAPI document without a session', async () => {
+    const server = app.getHttpServer();
+    expect((await request(server).get('/health')).status).toBe(200);
+    expect((await request(server).get('/docs').redirects(1)).status).toBe(200);
+    expect((await request(server).get('/docs/openapi.json')).status).toBe(200);
   });
 
   // A handler without @ApiResponse still appears in the spec, but with no schema.

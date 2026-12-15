@@ -34,8 +34,47 @@ const containerUrl = hostUrl.replace(
   '//host.docker.internal',
 );
 
+// The dev rep of the scale seed. The password comes from SEED_USER_PASSWORD (the root .env).
+const envFile = resolve(root, '.env');
+if (existsSync(envFile)) process.loadEnvFile(envFile);
+
+async function signIn() {
+  const password = process.env.SEED_USER_PASSWORD;
+  if (!password) {
+    console.error('Set SEED_USER_PASSWORD (the root .env has it).');
+    process.exit(1);
+  }
+  const res = await fetch(`${hostUrl}/auth/sign-in`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      email: 'marta.lindqvist@vintner.example',
+      password,
+    }),
+  });
+  if (!res.ok) throw new Error(`Sign-in returned ${res.status}`);
+  const session = res.headers
+    .getSetCookie()
+    .map((c) => c.split(';')[0])
+    .find((c) => c.startsWith('__Host-sid='));
+  if (!session) throw new Error('Sign-in set no session cookie');
+  return session;
+}
+
+let cookie;
+try {
+  cookie = await signIn();
+} catch (error) {
+  console.error(
+    `Could not sign in at ${hostUrl}: ${error.message}. Is the API up and seeded (pnpm db:seed:scale)?`,
+  );
+  process.exit(1);
+}
+
 async function savedCount() {
-  const res = await fetch(`${hostUrl}/order-requests/count`);
+  const res = await fetch(`${hostUrl}/order-requests/count`, {
+    headers: { Cookie: cookie },
+  });
   return (await res.json()).count;
 }
 
@@ -62,6 +101,9 @@ const k6 = spawnSync(
     '--add-host=host.docker.internal:host-gateway',
     '-e',
     `BASE_URL=${containerUrl}`,
+    // No value: docker takes it from the environment, so it is not in the arguments.
+    '-e',
+    'BENCH_COOKIE',
     '-v',
     `${resolve(root, 'perf/k6')}:/scripts:ro`,
     '-v',
@@ -70,7 +112,7 @@ const k6 = spawnSync(
     'run',
     '/scripts/bench.js',
   ],
-  { stdio: 'inherit' },
+  { stdio: 'inherit', env: { ...process.env, BENCH_COOKIE: cookie } },
 );
 const exitCode = k6.status ?? 1;
 if (!existsSync(summaryPath) || k6.error) {

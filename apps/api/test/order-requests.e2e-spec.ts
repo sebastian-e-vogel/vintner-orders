@@ -14,12 +14,13 @@ import {
   OrderRequestItem,
   Wine,
 } from '../src/database/entities/index.js';
-import { CURRENT_SALES_REP_ID } from '../src/sales-reps/current-sales-rep.js';
+import { createUserWithSession } from './auth-fixtures.js';
 import { seedOrderData, validBody } from './order-request-fixtures.js';
 
 describe('POST /order-requests (e2e)', () => {
   let app: INestApplication<App>;
   let dataSource: DataSource;
+  let session: Awaited<ReturnType<typeof createUserWithSession>>;
   let data: Awaited<ReturnType<typeof seedOrderData>>;
 
   beforeAll(async () => {
@@ -37,11 +38,18 @@ describe('POST /order-requests (e2e)', () => {
 
   beforeEach(async () => {
     data = await seedOrderData(dataSource);
+    session = await createUserWithSession(app);
   });
 
   // Pass `null` to send no Idempotency-Key header.
-  const post = (body: unknown, key: string | null = randomUUID()) => {
-    const req = request(app.getHttpServer()).post('/order-requests');
+  const post = (
+    body: unknown,
+    key: string | null = randomUUID(),
+    cookie = session.cookie,
+  ) => {
+    const req = request(app.getHttpServer())
+      .post('/order-requests')
+      .set('Cookie', cookie);
     return (key === null ? req : req.set('Idempotency-Key', key)).send(
       body as object,
     );
@@ -70,7 +78,7 @@ describe('POST /order-requests (e2e)', () => {
     const stored = await dataSource
       .getRepository(OrderRequest)
       .findOneByOrFail({ id: res.body.id });
-    expect(stored.salesRepId).toBe(CURRENT_SALES_REP_ID);
+    expect(stored.salesRepId).toBe(session.salesRep!.id);
     expect(stored.contactName).toBe('Ana');
     expect(stored.notes).toBe('Call back');
     expect(
@@ -163,18 +171,39 @@ describe('POST /order-requests (e2e)', () => {
   it('returns 400 for an empty body', async () => {
     const res = await request(app.getHttpServer())
       .post('/order-requests')
+      .set('Cookie', session.cookie)
       .set('Idempotency-Key', randomUUID())
       .expect(400);
     expect(res.body.reason).toBe('invalid_request');
   });
 
-  it('returns 500 asking for the seed when the current sales rep is missing', async () => {
-    await dataSource.query('TRUNCATE order_request, sales_rep CASCADE');
+  it('saves the request for the rep who is signed in', async () => {
+    const other = await createUserWithSession(app);
     const res = await post(
       body([{ wineId: data.plenty.id, quantity: 1 }]),
-    ).expect(500);
-    expect(res.body.message).toMatch(/Run the seed/);
+      randomUUID(),
+      other.cookie,
+    ).expect(201);
+    const stored = await dataSource
+      .getRepository(OrderRequest)
+      .findOneByOrFail({ id: res.body.id });
+    expect(stored.salesRepId).toBe(other.salesRep!.id);
+  });
+
+  it('returns 403 for an admin and saves nothing', async () => {
+    const admin = await createUserWithSession(app, { role: 'admin' });
+    const res = await post(
+      body([{ wineId: data.plenty.id, quantity: 1 }]),
+      randomUUID(),
+      admin.cookie,
+    ).expect(403);
+    expect(res.body.message).toBe("Admins can't save order requests yet");
     expect(await requestCount()).toBe(0);
+  });
+
+  it('returns 400 before 403 for an admin with an invalid body', async () => {
+    const admin = await createUserWithSession(app, { role: 'admin' });
+    await post({}, randomUUID(), admin.cookie).expect(400);
   });
 
   it('returns 422 unknown_customer', async () => {
@@ -224,6 +253,7 @@ describe('POST /order-requests (e2e)', () => {
 
   it('saves a short line under the flexible policy and returns its shortBy', async () => {
     data = await seedOrderData(dataSource, 'flexible');
+    session = await createUserWithSession(app);
     const res = await post(
       body([
         { wineId: data.few.id, quantity: 5 },

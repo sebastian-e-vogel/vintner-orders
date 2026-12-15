@@ -1,7 +1,8 @@
 import { Controller, Get, Param, Query, Res } from '@nestjs/common';
-import { ApiOperation, ApiResponse } from '@nestjs/swagger';
+import { ApiCookieAuth, ApiOperation, ApiResponse } from '@nestjs/swagger';
 import type { Response } from 'express';
 import {
+  errorResponseSchema,
   customerIdSchema,
   customerListSchema,
   customerSchema,
@@ -14,6 +15,12 @@ import {
 } from '@vintner/contracts';
 import { CustomersService } from './customers.service.js';
 
+@ApiCookieAuth()
+@ApiResponse({
+  status: 401,
+  description: 'No valid session',
+  standardSchema: errorResponseSchema,
+})
 @Controller('customers')
 export class CustomersController {
   constructor(private readonly customers: CustomersService) {}

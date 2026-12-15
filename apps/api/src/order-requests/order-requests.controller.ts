@@ -1,6 +1,21 @@
-import { Body, Controller, Get, Post, Query, Res } from '@nestjs/common';
-import { ApiHeader, ApiOperation, ApiResponse } from '@nestjs/swagger';
+import { CurrentUser } from '@nestjs/authentication';
 import {
+  Body,
+  Controller,
+  ForbiddenException,
+  Get,
+  Post,
+  Query,
+  Res,
+} from '@nestjs/common';
+import {
+  ApiCookieAuth,
+  ApiHeader,
+  ApiOperation,
+  ApiResponse,
+} from '@nestjs/swagger';
+import {
+  errorResponseSchema,
   orderRequestSchema,
   saveOrderRequestInvalidSchema,
   saveOrderRequestRejectedSchema,
@@ -8,6 +23,7 @@ import {
   savedRequestCountSchema,
   savedRequestPageSchema,
   savedRequestsQuerySchema,
+  type CurrentUser as Me,
   type OrderRequest,
   type SaveOrderRequestResponse,
   type SavedRequestCount,
@@ -18,6 +34,12 @@ import type { Response } from 'express';
 import { IdempotencyKey } from '../common/idempotency-key.decorator.js';
 import { OrderRequestsService } from './order-requests.service.js';
 
+@ApiCookieAuth()
+@ApiResponse({
+  status: 401,
+  description: 'No valid session',
+  standardSchema: errorResponseSchema,
+})
 @Controller('order-requests')
 export class OrderRequestsController {
   constructor(private readonly orderRequests: OrderRequestsService) {}
@@ -45,6 +67,11 @@ export class OrderRequestsController {
     standardSchema: saveOrderRequestInvalidSchema,
   })
   @ApiResponse({
+    status: 403,
+    description: 'An admin has no sales rep to save for',
+    standardSchema: errorResponseSchema,
+  })
+  @ApiResponse({
     status: 422,
     description: 'Well formed but cannot be saved',
     standardSchema: saveOrderRequestRejectedSchema,
@@ -53,8 +80,12 @@ export class OrderRequestsController {
     @IdempotencyKey() key: string,
     @Body({ schema: orderRequestSchema }) body: OrderRequest,
     @Res({ passthrough: true }) res: Response,
+    @CurrentUser() user: Me,
   ): Promise<SaveOrderRequestResponse> {
-    const saved = await this.orderRequests.save(key, body);
+    if (!user.salesRepId) {
+      throw new ForbiddenException("Admins can't save order requests yet");
+    }
+    const saved = await this.orderRequests.save(key, body, user.salesRepId);
     if (saved.duplicate) res.status(200);
     return saved;
   }

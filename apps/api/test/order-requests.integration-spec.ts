@@ -11,14 +11,13 @@ import {
   Customer,
   OrderRequest,
   OrderRequestItem,
-  SalesRep,
   Settings,
   Wine,
 } from '../src/database/entities/index.js';
-import { SalesRepsService } from '../src/sales-reps/sales-reps.service.js';
 import { WinesService } from '../src/wines/wines.service.js';
 import { OrderRequestsService } from '../src/order-requests/order-requests.service.js';
 import { InventoryPolicyService } from '../src/settings/inventory-policy.service.js';
+import { DEV_SALES_REP_ID } from '../src/database/seed/seed-data.js';
 import { seedOrderData, validBody } from './order-request-fixtures.js';
 
 describe('order requests service', () => {
@@ -49,7 +48,6 @@ describe('order requests service', () => {
       policies,
       new CustomersService(dataSource.getRepository(Customer)),
       new WinesService(dataSource.getRepository(Wine)),
-      new SalesRepsService(dataSource.getRepository(SalesRep)),
     );
   });
 
@@ -74,7 +72,9 @@ describe('order requests service', () => {
     const body = parse([{ wineId: data.plenty.id, quantity: 2 }]);
 
     const results = await Promise.all(
-      Array.from({ length: 30 }, () => service.save(key, body)),
+      Array.from({ length: 30 }, () =>
+        service.save(key, body, DEV_SALES_REP_ID),
+      ),
     );
 
     expect(results.filter((r) => !r.duplicate)).toHaveLength(1);
@@ -85,15 +85,17 @@ describe('order requests service', () => {
   it('treats the same key in another letter case as the same key', async () => {
     const key = randomUUID();
     const body = parse([{ wineId: data.plenty.id, quantity: 2 }]);
-    await service.save(key, body);
-    const again = await service.save(key.toUpperCase(), body);
+    await service.save(key, body, DEV_SALES_REP_ID);
+    const again = await service.save(key.toUpperCase(), body, DEV_SALES_REP_ID);
     expect(again.duplicate).toBe(true);
   });
 
   it('saves different keys in parallel as separate requests', async () => {
     const body = parse([{ wineId: data.plenty.id, quantity: 2 }]);
     await Promise.all(
-      Array.from({ length: 10 }, () => service.save(randomUUID(), body)),
+      Array.from({ length: 10 }, () =>
+        service.save(randomUUID(), body, DEV_SALES_REP_ID),
+      ),
     );
     expect(await count()).toBe(10);
   });
@@ -129,7 +131,9 @@ describe('order requests service', () => {
     ];
     const saved = [];
     for (let i = 0; i < 5; i++)
-      saved.push(await service.save(randomUUID(), parse(lines)));
+      saved.push(
+        await service.save(randomUUID(), parse(lines), DEV_SALES_REP_ID),
+      );
 
     const { items: list } = await service.list({ limit: 50 });
     expect(list.map((r) => r.id)).toEqual(saved.map((r) => r.id).reverse());

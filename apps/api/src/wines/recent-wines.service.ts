@@ -3,7 +3,6 @@ import { InjectRepository } from '@nestjs/typeorm';
 import type { Wine as WineResponse } from '@vintner/contracts';
 import { Repository } from 'typeorm';
 import { Wine } from '../database/entities/index.js';
-import { SalesRepsService } from '../sales-reps/sales-reps.service.js';
 
 // "Recent" means the newest 200 items of each source (orders, requests), so the query never reads
 // the rep's whole history. Newest date per wine first (GROUP BY dedups), then the limit.
@@ -27,12 +26,10 @@ const recentWinesSql = `
 @Injectable()
 export class RecentWinesService {
   constructor(
-    private readonly salesReps: SalesRepsService,
     @InjectRepository(Wine) private readonly wines: Repository<Wine>,
   ) {}
 
-  async list(): Promise<WineResponse[]> {
-    const rep = await this.salesReps.getCurrent();
-    return this.wines.query<WineResponse[]>(recentWinesSql, [rep.id]);
+  list(salesRepId: string): Promise<WineResponse[]> {
+    return this.wines.query<WineResponse[]>(recentWinesSql, [salesRepId]);
   }
 }

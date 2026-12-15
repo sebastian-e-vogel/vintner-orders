@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { PasswordHasher } from '@nestjs/authentication';
 import { DataSource, type EntityManager } from 'typeorm';
-import { CURRENT_SALES_REP_ID } from '../../sales-reps/current-sales-rep.js';
+import { DEV_SALES_REP_ID } from './seed-data.js';
 import type { DatabaseEnv } from '../database.env.js';
 import { appTables } from './seed.js';
 
@@ -296,7 +296,7 @@ export async function seedScale(
 
   const repRng = rngFor(1);
   const reps = Array.from({ length: sizes.salesReps }, (_, i) => ({
-    id: i === 0 ? CURRENT_SALES_REP_ID : uuid(repRng),
+    id: i === 0 ? DEV_SALES_REP_ID : uuid(repRng),
     name: i === 0 ? 'Marta Lindqvist' : fullName(repRng),
     email:
       i === 0 ? 'marta.lindqvist@vintner.example' : `rep-${i}@perf.example`,

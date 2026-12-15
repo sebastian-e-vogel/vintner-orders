@@ -12,7 +12,8 @@ import {
   SalesRep,
   Wine,
 } from '../src/database/entities/index.js';
-import { CURRENT_SALES_REP_ID } from '../src/sales-reps/current-sales-rep.js';
+import { DEV_SALES_REP_ID } from '../src/database/seed/seed-data.js';
+import { createUserWithSession } from './auth-fixtures.js';
 
 const CUSTOMER = '00000000-0000-4000-8000-000000000800';
 const WINE = '00000000-0000-4000-8000-000000000001';
@@ -20,6 +21,7 @@ const WINE = '00000000-0000-4000-8000-000000000001';
 describe('Last time and recent wines (e2e)', () => {
   let app: INestApplication<App>;
   let dataSource: DataSource;
+  let session: Awaited<ReturnType<typeof createUserWithSession>>;
 
   beforeAll(async () => {
     const moduleFixture = await Test.createTestingModule({
@@ -37,7 +39,7 @@ describe('Last time and recent wines (e2e)', () => {
   beforeEach(async () => {
     await dataSource.query('TRUNCATE wine, customer, sales_rep CASCADE');
     await dataSource.getRepository(SalesRep).save({
-      id: CURRENT_SALES_REP_ID,
+      id: DEV_SALES_REP_ID,
       name: 'Marta',
       email: 'm@example.com',
     });
@@ -58,9 +60,11 @@ describe('Last time and recent wines (e2e)', () => {
       sku: 'SKU-1',
       available: 8,
     });
+    session = await createUserWithSession(app);
   });
 
-  const server = () => request(app.getHttpServer());
+  const server = () =>
+    request.agent(app.getHttpServer()).set('Cookie', session.cookie);
 
   describe('GET /customers/:id/last-time', () => {
     it('returns null when the customer has no history', async () => {
@@ -89,7 +93,7 @@ describe('Last time and recent wines (e2e)', () => {
       await dataSource.getRepository(HistoricalOrder).save({
         id: orderId,
         customerId: CUSTOMER,
-        salesRepId: CURRENT_SALES_REP_ID,
+        salesRepId: DEV_SALES_REP_ID,
         orderedAt: new Date('2026-01-02T10:00:00Z'),
       });
       await dataSource
@@ -129,17 +133,23 @@ describe('Last time and recent wines (e2e)', () => {
       await server().get('/recent-wines').expect(200).expect([]);
     });
 
-    it('returns the wines of the current rep in the contract shape', async () => {
-      const orderId = '00000000-0000-4000-8000-000000000700';
+    const orderFor = async (salesRepId: string, orderId: string) => {
       await dataSource.getRepository(HistoricalOrder).save({
         id: orderId,
         customerId: CUSTOMER,
-        salesRepId: CURRENT_SALES_REP_ID,
+        salesRepId,
         orderedAt: new Date('2026-01-02T10:00:00Z'),
       });
       await dataSource
         .getRepository(HistoricalOrderItem)
         .save({ orderId, wineId: WINE, quantity: 6 });
+    };
+
+    it('returns the wines of the signed-in rep in the contract shape', async () => {
+      await orderFor(
+        session.salesRep!.id,
+        '00000000-0000-4000-8000-000000000700',
+      );
 
       const res = await server().get('/recent-wines').expect(200);
 
@@ -148,12 +158,33 @@ describe('Last time and recent wines (e2e)', () => {
       expect(wineListSchema.safeParse(res.body).success).toBe(true);
     });
 
-    it('returns 500 telling to run the seed when the current rep is missing', async () => {
-      await dataSource.query('TRUNCATE sales_rep CASCADE');
+    it('gives each rep their own wines', async () => {
+      await orderFor(
+        session.salesRep!.id,
+        '00000000-0000-4000-8000-000000000700',
+      );
+      const other = await createUserWithSession(app);
 
-      const res = await server().get('/recent-wines').expect(500);
+      const res = await request(app.getHttpServer())
+        .get('/recent-wines')
+        .set('Cookie', other.cookie)
+        .expect(200);
 
-      expect(res.body.message).toMatch(/Run the seed/);
+      expect(res.body).toEqual([]);
+    });
+
+    it('returns an empty list for an admin', async () => {
+      await orderFor(
+        session.salesRep!.id,
+        '00000000-0000-4000-8000-000000000700',
+      );
+      const admin = await createUserWithSession(app, { role: 'admin' });
+
+      await request(app.getHttpServer())
+        .get('/recent-wines')
+        .set('Cookie', admin.cookie)
+        .expect(200)
+        .expect([]);
     });
   });
 });

@@ -198,14 +198,26 @@ describe('Auth (e2e)', () => {
     });
   });
 
-  describe('existing endpoints', () => {
-    it.each(['/settings/inventory-policy', '/wines', '/customers', '/health'])(
-      'GET %s still works without a cookie',
-      async (path) => {
-        const res = await request(app.getHttpServer()).get(path);
-        expect([200, 500]).toContain(res.status);
-        expect(res.status).not.toBe(401);
-      },
-    );
+  describe('sessions of one user', () => {
+    const cookieOf = (res: request.Response) =>
+      (res.headers['set-cookie'] as unknown as string[])[0].split(';')[0];
+    const me = (cookie: string) =>
+      request(app.getHttpServer()).get('/auth/me').set('Cookie', cookie);
+
+    it('a sign-in without a cookie keeps the other sessions; one with a cookie replaces only that session', async () => {
+      const { user } = await createUserWithSession(app);
+      const first = cookieOf(await signIn(user.email, TEST_PASSWORD));
+      const second = cookieOf(await signIn(user.email, TEST_PASSWORD));
+      expect((await me(first)).status).toBe(200);
+      expect((await me(second)).status).toBe(200);
+
+      const third = cookieOf(
+        await signIn(user.email, TEST_PASSWORD).set('Cookie', first),
+      );
+
+      expect((await me(first)).status).toBe(401);
+      expect((await me(second)).status).toBe(200);
+      expect((await me(third)).status).toBe(200);
+    });
   });
 });

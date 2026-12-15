@@ -1,11 +1,12 @@
-import { CURRENT_SALES_REP_ID } from '../../sales-reps/current-sales-rep.js';
+// The dev rep's fixed id, which tests and the scale seed rely on.
+export const DEV_SALES_REP_ID = 'a1000000-0000-4000-8000-000000000001';
 
 // Fixed ids and dates: every seed run produces exactly this data.
 const id = (kind: string, n: number) =>
   `${kind}000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 
 export const salesRep = {
-  id: CURRENT_SALES_REP_ID,
+  id: DEV_SALES_REP_ID,
   name: 'Marta Lindqvist',
   email: 'marta.lindqvist@vintner.example',
 };

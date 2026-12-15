@@ -11,8 +11,7 @@ import { SessionAuth } from './session-auth.provider.js';
 @Module({
   imports: [
     AuthenticationModule.forRoot({
-      // Only AuthController applies the guard until the web login lands.
-      globalGuard: false,
+      globalGuard: true,
       session: { idleTtl: '8h', absoluteTtl: '7d' },
     }),
     // No global throttler guard: only sign-in is limited.

@@ -10,11 +10,13 @@ import { App } from 'supertest/types.js';
 import { DataSource } from 'typeorm';
 import { AppModule } from '../src/app.module.js';
 import { OrderRequest } from '../src/database/entities/index.js';
+import { createUserWithSession } from './auth-fixtures.js';
 import { seedOrderData, validBody } from './order-request-fixtures.js';
 
 describe('GET /order-requests and /order-requests/count (e2e)', () => {
   let app: INestApplication<App>;
   let dataSource: DataSource;
+  let cookie: string;
   let data: Awaited<ReturnType<typeof seedOrderData>>;
 
   beforeAll(async () => {
@@ -32,10 +34,13 @@ describe('GET /order-requests and /order-requests/count (e2e)', () => {
 
   beforeEach(async () => {
     data = await seedOrderData(dataSource, 'flexible');
+    cookie = (await createUserWithSession(app)).cookie;
   });
 
+  const server = () => request.agent(app.getHttpServer()).set('Cookie', cookie);
+
   const save = (lines: { wineId: string; quantity: number }[]) =>
-    request(app.getHttpServer())
+    server()
       .post('/order-requests')
       .set('Idempotency-Key', randomUUID())
       .send(validBody(data.customer.id, lines))
@@ -46,12 +51,8 @@ describe('GET /order-requests and /order-requests/count (e2e)', () => {
     body.items.map((r) => r.id);
 
   it('returns an empty list and count 0 when nothing is saved', async () => {
-    const list = await request(app.getHttpServer())
-      .get('/order-requests')
-      .expect(200);
-    const count = await request(app.getHttpServer())
-      .get('/order-requests/count')
-      .expect(200);
+    const list = await server().get('/order-requests').expect(200);
+    const count = await server().get('/order-requests/count').expect(200);
 
     expect(list.body).toEqual({ items: [], nextCursor: null });
     expect(count.body).toEqual({ count: 0 });
@@ -73,12 +74,8 @@ describe('GET /order-requests and /order-requests/count (e2e)', () => {
         { createdAt: new Date(older.createdAt.getTime() - 1000) },
       );
 
-    const res = await request(app.getHttpServer())
-      .get('/order-requests')
-      .expect(200);
-    const count = await request(app.getHttpServer())
-      .get('/order-requests/count')
-      .expect(200);
+    const res = await server().get('/order-requests').expect(200);
+    const count = await server().get('/order-requests/count').expect(200);
 
     expect(savedRequestPageSchema.safeParse(res.body).success).toBe(true);
     expect(ids(res.body)).toEqual([second, first]);
@@ -109,7 +106,7 @@ describe('GET /order-requests and /order-requests/count (e2e)', () => {
       contactName: 'Ana',
       phone: '+34 600 111 222',
       notes: 'Call back',
-      salesRepName: 'Rep',
+      salesRepName: 'Test Rep',
       customer: { name: 'Wine Bar', contactName: 'Ana' },
       lines: [
         {
@@ -130,9 +127,7 @@ describe('GET /order-requests and /order-requests/count (e2e)', () => {
     await save([{ wineId: data.few.id, quantity: 2 }]);
     await dataSource.query('UPDATE wine SET available = 100');
 
-    const res = await request(app.getHttpServer())
-      .get('/order-requests')
-      .expect(200);
+    const res = await server().get('/order-requests').expect(200);
     expect(res.body.items[0].lines[0]).toMatchObject({
       availableAtSave: 3,
       shortBy: 0,
@@ -145,14 +140,11 @@ describe('GET /order-requests and /order-requests/count (e2e)', () => {
     saved.push(await save([{ wineId: data.few.id, quantity: 1 }]));
     await dataSource.query('UPDATE order_request SET created_at = now()');
 
-    const res = await request(app.getHttpServer())
-      .get('/order-requests')
-      .expect(200);
+    const res = await server().get('/order-requests').expect(200);
     expect(ids(res.body)).toEqual(saved.sort().reverse());
   });
 
-  const page = (query: string) =>
-    request(app.getHttpServer()).get(`/order-requests?${query}`);
+  const page = (query: string) => server().get(`/order-requests?${query}`);
 
   it('walks every page once, with ties and a request saved meanwhile', async () => {
     const saved: string[] = [];

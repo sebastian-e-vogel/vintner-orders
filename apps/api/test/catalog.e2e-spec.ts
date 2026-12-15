@@ -13,10 +13,12 @@ import { App } from 'supertest/types.js';
 import { DataSource } from 'typeorm';
 import { AppModule } from '../src/app.module.js';
 import { Customer, Wine } from '../src/database/entities/index.js';
+import { createUserWithSession } from './auth-fixtures.js';
 
 describe('Wine and customer lists (e2e)', () => {
   let app: INestApplication<App>;
   let dataSource: DataSource;
+  let cookie: string;
 
   beforeAll(async () => {
     const moduleFixture = await Test.createTestingModule({
@@ -25,7 +27,10 @@ describe('Wine and customer lists (e2e)', () => {
     app = moduleFixture.createNestApplication();
     await app.init();
     dataSource = app.get<DataSource>(getDataSourceToken());
+    cookie = (await createUserWithSession(app)).cookie;
   });
+
+  const server = () => request.agent(app.getHttpServer()).set('Cookie', cookie);
 
   afterAll(async () => {
     await app.close();
@@ -48,8 +53,7 @@ describe('Wine and customer lists (e2e)', () => {
   });
 
   describe('GET /wines', () => {
-    const get = (query = '') =>
-      request(app.getHttpServer()).get(`/wines${query}`);
+    const get = (query = '') => server().get(`/wines${query}`);
     const skus = (body: { items: { sku: string }[] }) =>
       body.items.map((w) => w.sku);
 
@@ -292,10 +296,7 @@ describe('Wine and customer lists (e2e)', () => {
 
   describe('GET /wines/producers', () => {
     it('returns an empty list when there are no wines', async () => {
-      await request(app.getHttpServer())
-        .get('/wines/producers')
-        .expect(200)
-        .expect([]);
+      await server().get('/wines/producers').expect(200).expect([]);
     });
 
     it('returns each producer once, sorted, including non-vintage only producers', async () => {
@@ -309,9 +310,7 @@ describe('Wine and customer lists (e2e)', () => {
           wine({ sku: 'e', producer: 'Bollinger', vintage: null }),
         ]);
 
-      const res = await request(app.getHttpServer())
-        .get('/wines/producers')
-        .expect(200);
+      const res = await server().get('/wines/producers').expect(200);
 
       expect(res.body).toEqual(['Bollinger', 'Conterno', 'Rinaldi']);
       expect(producerListSchema.safeParse(res.body).success).toBe(true);
@@ -320,10 +319,7 @@ describe('Wine and customer lists (e2e)', () => {
 
   describe('GET /customers', () => {
     it('returns an empty list when there are no customers', async () => {
-      await request(app.getHttpServer())
-        .get('/customers')
-        .expect(200)
-        .expect([]);
+      await server().get('/customers').expect(200).expect([]);
     });
 
     it('returns the contract shape sorted by name', async () => {
@@ -340,9 +336,7 @@ describe('Wine and customer lists (e2e)', () => {
           customer('Cellar Door', 'a@example.com'),
         ]);
 
-      const res = await request(app.getHttpServer())
-        .get('/customers')
-        .expect(200);
+      const res = await server().get('/customers').expect(200);
 
       expect(res.body).toEqual([
         {
@@ -366,7 +360,6 @@ describe('Wine and customer lists (e2e)', () => {
 
   describe('GET /customers search and GET /customers/:id', () => {
     const UNKNOWN = '00000000-0000-4000-8000-000000000999';
-    const server = () => request(app.getHttpServer());
     const names = (body: { name: string }[]) => body.map((c) => c.name);
 
     beforeEach(async () => {

@@ -4,10 +4,12 @@ import request from 'supertest';
 import { App } from 'supertest/types.js';
 import { DataSource } from 'typeorm';
 import { AppModule } from '../src/app.module.js';
+import { createUserWithSession } from './auth-fixtures.js';
 
 describe('Inventory policy (e2e)', () => {
   let app: INestApplication<App>;
   let dataSource: DataSource;
+  let cookie: string;
 
   beforeAll(async () => {
     const moduleFixture = await Test.createTestingModule({
@@ -16,6 +18,7 @@ describe('Inventory policy (e2e)', () => {
     app = moduleFixture.createNestApplication();
     await app.init();
     dataSource = app.get(DataSource);
+    cookie = (await createUserWithSession(app)).cookie;
   });
 
   afterAll(async () => {
@@ -29,7 +32,7 @@ describe('Inventory policy (e2e)', () => {
     );
   });
 
-  const server = () => request(app.getHttpServer());
+  const server = () => request.agent(app.getHttpServer()).set('Cookie', cookie);
 
   it('GET returns the policy and updatedAt', async () => {
     const res = await server().get('/settings/inventory-policy').expect(200);
