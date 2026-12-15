@@ -8,7 +8,7 @@ import { GET } from './route';
 vi.mock('@/features/order/api', () => ({ searchCustomers: vi.fn() }));
 
 const get = (search: string) =>
-  GET(new NextRequest(`http://localhost/api/customers${search}`));
+  GET(new NextRequest(`http://localhost/api/customers${search}`), undefined);
 
 beforeEach(() => {
   vi.mocked(searchCustomers).mockReset();

@@ -45,7 +45,8 @@ async function apiMessage(response: Response) {
 }
 
 type ApiFetchOptions = {
-  // 'redirect' sends the user to /login. Route handlers use 'throw' to answer 401 JSON; the login page uses it to show the form.
+  // 'redirect' sends the user to /login. API functions called from a route handler,
+  // and the login page, use 'throw'.
   onUnauthorized?: 'redirect' | 'throw';
 };
 

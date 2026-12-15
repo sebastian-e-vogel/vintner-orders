@@ -23,7 +23,7 @@ export function searchCustomers(q: string) {
     `/customers?q=${encodeURIComponent(q)}&limit=10`,
     customerListSchema,
     undefined,
-    // The route handler answers 401 JSON instead of redirecting.
+    // The route handler's withSession answers the 401 as JSON; a redirect would not.
     { onUnauthorized: 'throw' },
   );
 }
