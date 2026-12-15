@@ -1,5 +1,6 @@
 import 'server-only';
 
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { errorResponseSchema } from '@vintner/contracts';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
@@ -44,8 +45,15 @@ async function apiMessage(response: Response) {
   }
 }
 
+const routeHandlerContext = new AsyncLocalStorage<true>();
+
+// withSession runs handlers inside this, so a 401 throws there and never redirects.
+export const inRouteHandler = <T>(fn: () => T) =>
+  routeHandlerContext.run(true, fn);
+
 type ApiFetchOptions = {
-  // 'redirect' sends the user to /login. Route handlers use 'throw' to answer 401 JSON; the login page uses it to show the form.
+  // 'redirect' sends the user to /login; the login page uses 'throw' to show the form.
+  // Inside withSession a 401 always throws, whatever this says.
   onUnauthorized?: 'redirect' | 'throw';
 };
 
@@ -57,7 +65,11 @@ export async function apiFetch<T>(
 ): Promise<T> {
   const response = await apiRequest(path, init);
   if (!response.ok) {
-    if (response.status === 401 && onUnauthorized === 'redirect') {
+    if (
+      response.status === 401 &&
+      onUnauthorized === 'redirect' &&
+      !routeHandlerContext.getStore()
+    ) {
       redirect('/login');
     }
     throw new ApiError(response.status, path, await apiMessage(response));

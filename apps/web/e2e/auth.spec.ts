@@ -83,10 +83,12 @@ test.describe('signed in', () => {
     // A first search that works proves the page is interactive.
     await combobox.fill('Taverna');
     await expect(page.getByRole('option').first()).toBeVisible();
-    // The API does not require a session on /customers yet (#122), so a bad cookie
-    // would still be answered; with no cookie the proxy answers 401 itself.
-    await context.clearCookies();
+    // Same cookie name, domain and path, so this replaces the saved session. The proxy
+    // lets it through and the API answers 401, which withSession turns into 401 JSON.
+    await useStaleSession(context);
+    const search = page.waitForResponse('**/api/customers?q=*');
     await combobox.fill('Taverna Alba');
+    expect((await search).status()).toBe(401);
     await expect(page).toHaveURL(/\/login$/);
   });
 });
