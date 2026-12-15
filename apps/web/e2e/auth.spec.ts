@@ -35,6 +35,16 @@ test.describe('signed in', () => {
     await expect(header).toContainText(`(${users.rep.roleLabel})`);
   });
 
+  test('opening the login page while signed in ends on the home page', async ({
+    page,
+  }) => {
+    await page.goto('/login');
+    await expect(page).toHaveURL('/');
+    await expect(
+      page.getByRole('heading', { name: 'New order request' }),
+    ).toBeVisible();
+  });
+
   test.describe('as admin', () => {
     test.use({ storageState: authFile('admin') });
 
@@ -107,6 +117,22 @@ test.describe('signed out', () => {
     await page.goto('/login');
     await expect(page).toHaveURL(/\/login$/);
     await expect(page.getByRole('button', { name: 'Sign in' })).toBeVisible();
+  });
+
+  test('signing in from /login with a stale cookie works', async ({
+    page,
+    context,
+  }) => {
+    await useStaleSession(context);
+    await page.goto('/login');
+    await expect(page.getByRole('button', { name: 'Sign in' })).toBeVisible();
+
+    // Admin, like the sign-out test: a new sign-in can end the user's other sessions.
+    await submitSignIn(page, users.admin.email, seedPassword());
+    await expect(page).toHaveURL('/');
+    await expect(
+      page.getByRole('heading', { name: 'New order request' }),
+    ).toBeVisible();
   });
 
   test('a wrong password shows the message and keeps the email', async ({

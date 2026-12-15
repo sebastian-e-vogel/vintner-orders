@@ -3,7 +3,7 @@ import type { NextRequest } from 'next/server';
 import { SESSION_COOKIE } from '@/lib/session';
 
 // Optimistic check only (no API call): the API decides whether the session is valid.
-// /login is excluded and signed-in users are not bounced from it, so a stale cookie cannot loop.
+// /login is excluded so a stale cookie cannot loop: the login page asks the API and sends signed-in users to /.
 export function proxy(request: NextRequest) {
   if (request.cookies.has(SESSION_COOKIE)) return NextResponse.next();
   // JSON, not a redirect: a fetch caller would get the login page's HTML instead of a 401.
