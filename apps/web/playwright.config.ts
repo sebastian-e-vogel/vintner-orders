@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { defineConfig, devices } from '@playwright/test';
+import { API_PORT, WEB_PORT } from './e2e/ports';
 import { authFile } from './e2e/users';
 
 // The API webServer and the specs both need SEED_USER_PASSWORD, which lives in the root .env.
@@ -11,11 +12,6 @@ if (!process.env.SEED_USER_PASSWORD) {
     'SEED_USER_PASSWORD is not set. Copy .env.example to .env at the repo root (the seeds and the e2e sign-in need it).',
   );
 }
-
-// Not the dev ports (3000/3001) and not the dev database: running e2e must never touch them.
-const WEB_PORT = 3100;
-const API_PORT = 3101;
-const E2E_DATABASE = 'vintner_orders_e2e';
 
 export default defineConfig({
   testDir: './e2e',
@@ -41,16 +37,13 @@ export default defineConfig({
   ],
   webServer: [
     {
-      // Build, migrate and seed on every run, so each run starts from the same data.
-      command: [
-        'pnpm --filter @vintner/api build',
-        'pnpm --filter @vintner/api exec typeorm migration:run -d dist/database/data-source.js',
-        'pnpm --filter @vintner/api exec node dist/database/seed/run-seed.js',
-        'pnpm --filter @vintner/api start:prod',
-      ].join(' && '),
+      // A throwaway Postgres, then build, migrate, seed and start the API (see e2e/api-server.ts).
+      command: 'node apps/web/e2e/api-server.ts',
       cwd: '../..',
       url: `http://localhost:${API_PORT}/health`,
-      env: { PORT: String(API_PORT), POSTGRES_DB: E2E_DATABASE },
+      env: { PORT: String(API_PORT) },
+      // SIGTERM lets the script stop its Postgres container.
+      gracefulShutdown: { signal: 'SIGTERM', timeout: 30_000 },
       reuseExistingServer: false,
       timeout: 180_000,
     },
