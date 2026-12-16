@@ -1,9 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import type { APIRequestContext } from '@playwright/test';
+import { API_URL } from './ports';
 import { authFile, type Role } from './users';
 
-export const API_URL = 'http://localhost:3101';
+export { API_URL };
 
 // Fixed ids from the deterministic seed.
 export const customerId = 'c1000000-0000-4000-8000-000000000001';
