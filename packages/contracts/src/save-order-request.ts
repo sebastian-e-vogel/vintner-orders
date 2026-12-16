@@ -38,6 +38,7 @@ export const saveOrderRequestInvalidSchema = z.object({
 export const saveOrderRequestRejectedSchema = z.discriminatedUnion('reason', [
   z.object({ reason: z.literal('idempotency_key_reused') }),
   z.object({ reason: z.literal('unknown_customer') }),
+  z.object({ reason: z.literal('unknown_sales_rep') }),
   z.object({
     reason: z.literal('unknown_wines'),
     wineIds: z.array(z.uuid()),

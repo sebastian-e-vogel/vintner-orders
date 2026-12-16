@@ -33,3 +33,9 @@ export const wineListSchema = z.array(wineSchema);
 
 export const producerListSchema = z.array(z.string());
 export type ProducerList = z.infer<typeof producerListSchema>;
+
+// An admin names the sales rep whose recent wines to read; a sales rep sends none.
+export const recentWinesQuerySchema = z.object({
+  salesRepId: z.uuid().optional(),
+});
+export type RecentWinesQuery = z.infer<typeof recentWinesQuerySchema>;

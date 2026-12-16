@@ -22,6 +22,21 @@ const parse = (overrides: Partial<OrderRequestInput>) =>
 const messages = (result: ReturnType<typeof parse>) =>
   result.success ? [] : result.error.issues.map((i) => i.message);
 
+describe('orderRequestSchema salesRepId', () => {
+  it('is optional', () => {
+    expect(parse({}).success).toBe(true);
+  });
+
+  it('accepts a UUID', () => {
+    expect(parse({ salesRepId: B }).success).toBe(true);
+  });
+
+  it('rejects a value that is not a UUID', () => {
+    const result = parse({ salesRepId: 'nope' });
+    expect(messages(result)).toEqual(['Choose a sales rep.']);
+  });
+});
+
 describe('combineLines', () => {
   it('returns an empty list for no lines', () => {
     expect(combineLines([])).toEqual([]);

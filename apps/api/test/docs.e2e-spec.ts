@@ -100,6 +100,15 @@ describe('API docs (e2e)', () => {
     expect(op('get')['403']).toBeUndefined();
   });
 
+  it('documents 403 on GET /sales-reps and none on POST /order-requests', () => {
+    expect(
+      spec.paths['/sales-reps']['get'].responses['403']?.content,
+    ).toBeDefined();
+    expect(
+      spec.paths['/order-requests']['post'].responses['403'],
+    ).toBeUndefined();
+  });
+
   // The only routes that work without a session; /docs is outside Nest's guard.
   const publicOperations = ['post /auth/sign-in', 'get /health'];
 
