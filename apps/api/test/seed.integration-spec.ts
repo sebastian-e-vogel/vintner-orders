@@ -3,6 +3,9 @@ import {
   type StartedPostgreSqlContainer,
 } from '@testcontainers/postgresql';
 import { DataSource } from 'typeorm';
+import { Wine } from '../src/database/entities/index.js';
+import { DEV_SALES_REP_ID } from '../src/database/seed/seed-data.js';
+import { RecentWinesService } from '../src/wines/recent-wines.service.js';
 import { createDataSourceOptions } from '../src/database/database.config.js';
 import { PasswordHasher } from '@nestjs/authentication';
 import {
@@ -71,10 +74,10 @@ describe('development seed', () => {
 
     expect(second).toEqual(first);
     expect(first.counts).toEqual({
-      sales_reps: 1,
+      sales_reps: 2,
       wines: 18,
       customers: 4,
-      orders: 6,
+      orders: 8,
       lines: summary.orderLines,
       requests: 0,
       settings: 1,
@@ -89,6 +92,30 @@ describe('development seed', () => {
     expect(first.orders[0].ordered_at.toISOString()).toBe(
       '2026-01-12T10:15:00.000Z',
     );
+  });
+
+  it("gives the second rep orders of their own, older than each customer's newest, with no user", async () => {
+    await seedDatabase(dataSource, 'seed-test-password');
+    const other = 'a1000000-0000-4000-8000-000000000002';
+
+    const [{ n }] = await dataSource.query(
+      'SELECT count(*)::int AS n FROM app_user WHERE sales_rep_id = $1',
+      [other],
+    );
+    expect(n).toBe(0);
+    const newer = await dataSource.query(
+      `SELECT 1 FROM historical_order o JOIN historical_order m
+         ON m.customer_id = o.customer_id AND m.sales_rep_id <> o.sales_rep_id
+       WHERE o.sales_rep_id = $1 AND o.ordered_at > m.ordered_at`,
+      [other],
+    );
+    expect(newer).toEqual([]);
+    const recentWines = new RecentWinesService(dataSource.getRepository(Wine));
+    const theirs = (await recentWines.list(other)).map((w) => w.sku);
+    const marta = (await recentWines.list(DEV_SALES_REP_ID)).map((w) => w.sku);
+
+    expect(theirs.length).toBeGreaterThan(0);
+    expect(theirs.some((sku) => !marta.includes(sku))).toBe(true);
   });
 
   it('refuses to run when NODE_ENV is production and leaves data alone', async () => {

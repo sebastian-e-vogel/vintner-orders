@@ -16,7 +16,7 @@ try {
   await dataSource.initialize();
   const c = await seedDatabase(dataSource, password);
   console.log(
-    `Seeded ${c.salesReps} sales rep, ${c.users} users, ${c.wines} wines, ${c.customers} customers, ${c.orders} orders (${c.orderLines} lines), inventory policy strict.`,
+    `Seeded ${c.salesReps} sales reps, ${c.users} users, ${c.wines} wines, ${c.customers} customers, ${c.orders} orders (${c.orderLines} lines), inventory policy strict.`,
   );
 } catch (error) {
   console.error(error instanceof Error ? error.message : error);
