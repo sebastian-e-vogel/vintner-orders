@@ -11,7 +11,7 @@ function renderForm(
   props: {
     currentPolicy?: InventoryPolicy;
     savedRequestCount?: number;
-    onSave?: (policy: InventoryPolicy) => Promise<SaveResult>;
+    onSave?: (policy: InventoryPolicy) => Promise<SaveResult | 'forbidden'>;
   } = {},
 ) {
   const onSave =
@@ -138,6 +138,22 @@ describe('InventoryPolicyForm', () => {
     await user.click(confirmButton());
 
     expect(await screen.findByText(/nothing has changed/)).toBeVisible();
+    expect(dialog()).not.toBeInTheDocument();
+    expect(screen.getByRole('radio', { name: /Flexible/ })).toBeChecked();
+    expect(openButton()).toBeEnabled();
+  });
+
+  it('explains that only admins can change it on a 403, and stays editable', async () => {
+    const { user } = renderForm({
+      onSave: vi.fn().mockResolvedValue('forbidden'),
+    });
+
+    await chooseFlexibleAndOpen(user);
+    await user.click(confirmButton());
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Only admins can change the inventory policy. Your role may have changed, so reload the page.',
+    );
     expect(dialog()).not.toBeInTheDocument();
     expect(screen.getByRole('radio', { name: /Flexible/ })).toBeChecked();
     expect(openButton()).toBeEnabled();

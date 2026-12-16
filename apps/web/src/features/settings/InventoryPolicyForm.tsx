@@ -7,7 +7,7 @@ import { formatTime } from '@/components/formatTimestamp';
 import { PolicyOption } from './PolicyOption';
 import type { InventoryPolicy } from '@/lib/inventoryPolicy';
 import { findPolicyOption, policyOptions } from './policyOptions';
-import { SaveFeedback } from './SaveFeedback';
+import { SaveFeedback, type SaveStatus } from './SaveFeedback';
 import { SwitchPolicyDialog } from './SwitchPolicyDialog';
 
 export type SaveResult = { policy: InventoryPolicy; changedAt: string };
@@ -16,11 +16,11 @@ type InventoryPolicyFormProps = {
   currentPolicy: InventoryPolicy;
   changedAt: string;
   savedRequestCount: number;
-  onSave: (policy: InventoryPolicy) => Promise<SaveResult>;
+  onSave: (policy: InventoryPolicy) => Promise<SaveResult | 'forbidden'>;
 };
 
 type SaveState = {
-  status: 'idle' | 'success' | 'error';
+  status: SaveStatus;
   policy: InventoryPolicy;
   changedAt: string;
 };
@@ -40,6 +40,7 @@ export function InventoryPolicyForm({
     async (previous, policy) => {
       try {
         const result = await onSave(policy);
+        if (result === 'forbidden') return { ...previous, status: 'forbidden' };
         return {
           status: 'success',
           policy: result.policy,
@@ -65,10 +66,6 @@ export function InventoryPolicyForm({
 
   return (
     <>
-      <p className="mt-2 text-muted">
-        One setting for the whole company. It decides whether a request can be
-        saved when a wine is requested above its available stock.
-      </p>
       <form
         onSubmit={handleSubmit}
         className="mt-6 flex max-w-[60rem] flex-col gap-5 rounded-md border border-border bg-surface p-6"
@@ -96,7 +93,7 @@ export function InventoryPolicyForm({
                 }
               : null
           }
-          hasError={state.status === 'error' && !isPending}
+          status={isPending ? 'idle' : state.status}
         />
         <div>
           <Button

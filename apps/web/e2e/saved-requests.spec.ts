@@ -42,16 +42,21 @@ test.describe('with two more saved requests', () => {
     await expect(cards.nth(1)).not.toContainText('short at save');
   });
 
-  test('the policy dialog mentions the saved requests', async ({ page }) => {
-    const count = before + 2;
-    await page.goto('/settings');
-    await page.getByRole('radio', { name: /Flexible/ }).check();
-    await page.getByRole('button', { name: 'Change to Flexible…' }).click();
+  // Only an admin can reach the policy dialog. The count is global, so it matches `before`.
+  test.describe('as admin', () => {
+    test.use({ storageState: authFile('admin') });
 
-    await expect(page.getByRole('dialog')).toContainText(
-      `The ${count} requests already saved keep the policy they were saved under.`,
-    );
-    await page.getByRole('button', { name: 'Cancel' }).click();
+    test('the policy dialog mentions the saved requests', async ({ page }) => {
+      const count = before + 2;
+      await page.goto('/settings');
+      await page.getByRole('radio', { name: /Flexible/ }).check();
+      await page.getByRole('button', { name: 'Change to Flexible…' }).click();
+
+      await expect(page.getByRole('dialog')).toContainText(
+        `The ${count} requests already saved keep the policy they were saved under.`,
+      );
+      await page.getByRole('button', { name: 'Cancel' }).click();
+    });
   });
 });
 

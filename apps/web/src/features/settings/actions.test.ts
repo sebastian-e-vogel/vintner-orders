@@ -2,6 +2,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { saveInventoryPolicy } from './actions';
 
 const fetchMock = vi.fn();
+vi.mock('next/headers', () => ({
+  cookies: async () => ({ get: () => undefined }),
+}));
 
 beforeEach(() => {
   vi.stubEnv('API_URL', 'http://api.test');
@@ -25,6 +28,20 @@ describe('saveInventoryPolicy', () => {
       policy: 'strict',
       changedAt: updatedAt,
     });
+  });
+
+  it('returns forbidden on a 403 so the form can explain it', async () => {
+    fetchMock.mockResolvedValue(
+      new Response(JSON.stringify({ message: 'Forbidden' }), { status: 403 }),
+    );
+    await expect(saveInventoryPolicy('strict')).resolves.toBe('forbidden');
+  });
+
+  it('lets the redirect to /login through on a 401', async () => {
+    fetchMock.mockResolvedValue(new Response('{}', { status: 401 }));
+    await expect(saveInventoryPolicy('strict')).rejects.toThrow(
+      'NEXT_REDIRECT',
+    );
   });
 
   it('throws when the API fails so the form shows its error', async () => {
