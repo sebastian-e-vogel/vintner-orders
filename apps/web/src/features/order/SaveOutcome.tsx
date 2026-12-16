@@ -138,6 +138,15 @@ export function SaveOutcome({
           <BackToEdit onBackToEdit={onBackToEdit} />
         </>
       );
+    case 'unknown_sales_rep':
+      return (
+        <>
+          <Block tone="danger" heading="This sales rep no longer exists">
+            <p>Your order is kept. Choose a sales rep again, then save.</p>
+          </Block>
+          <BackToEdit onBackToEdit={onBackToEdit} />
+        </>
+      );
     case 'unknown_wines':
       return (
         <>

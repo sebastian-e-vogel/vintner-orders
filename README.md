@@ -66,7 +66,7 @@ With the database up (`pnpm db:up`) and migrations applied (`pnpm --filter @vint
 pnpm db:seed
 ```
 
-It empties every app table (not the migrations table) and inserts fixed demo data: 1 sales rep, 18 wines, 4 customers, 6 past orders, inventory policy `strict`, no order requests. Running it again gives the same data. It refuses to run when `NODE_ENV=production`.
+It empties every app table (not the migrations table) and inserts fixed demo data: 2 sales reps (only one has a sign-in), 18 wines, 4 customers, 8 past orders, inventory policy `strict`, no order requests. Running it again gives the same data. It refuses to run when `NODE_ENV=production`.
 
 ## Perf database
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { winesQuerySchema } from './wine.js';
+import { recentWinesQuerySchema, winesQuerySchema } from './wine.js';
 
 const id = '11111111-1111-4111-8111-111111111111';
 
@@ -40,5 +40,25 @@ describe('winesQuerySchema', () => {
     { cursor: 'x' },
   ])('rejects %o', (query) => {
     expect(winesQuerySchema.safeParse(query).success).toBe(false);
+  });
+});
+
+describe('recentWinesQuerySchema', () => {
+  it('accepts no salesRepId', () => {
+    expect(recentWinesQuerySchema.safeParse({}).success).toBe(true);
+  });
+
+  it('accepts a UUID', () => {
+    expect(
+      recentWinesQuerySchema.safeParse({
+        salesRepId: '11111111-1111-4111-8111-111111111111',
+      }).success,
+    ).toBe(true);
+  });
+
+  it('rejects a value that is not a UUID', () => {
+    expect(recentWinesQuerySchema.safeParse({ salesRepId: 'x' }).success).toBe(
+      false,
+    );
   });
 });

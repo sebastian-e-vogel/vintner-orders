@@ -6,6 +6,7 @@ export type Ping = z.infer<typeof pingSchema>;
 
 export * from './inventory-policy.js';
 export * from './wine.js';
+export * from './sales-rep.js';
 
 export const customerSchema = z.object({
   id: z.uuid(),

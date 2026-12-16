@@ -1,13 +1,5 @@
 import { CurrentUser } from '@nestjs/authentication';
-import {
-  Body,
-  Controller,
-  ForbiddenException,
-  Get,
-  Post,
-  Query,
-  Res,
-} from '@nestjs/common';
+import { Body, Controller, Get, Post, Query, Res } from '@nestjs/common';
 import {
   ApiCookieAuth,
   ApiHeader,
@@ -31,6 +23,7 @@ import {
   type SavedRequestsQuery,
 } from '@vintner/contracts';
 import type { Response } from 'express';
+import { invalidRequest } from '../common/invalid-request.js';
 import { IdempotencyKey } from '../common/idempotency-key.decorator.js';
 import { OrderRequestsService } from './order-requests.service.js';
 
@@ -63,17 +56,14 @@ export class OrderRequestsController {
   })
   @ApiResponse({
     status: 400,
-    description: 'Invalid request',
+    description:
+      'Invalid request, including a missing `salesRepId` from an admin or one sent by a sales rep',
     standardSchema: saveOrderRequestInvalidSchema,
   })
   @ApiResponse({
-    status: 403,
-    description: 'An admin has no sales rep to save for',
-    standardSchema: errorResponseSchema,
-  })
-  @ApiResponse({
     status: 422,
-    description: 'Well formed but cannot be saved',
+    description:
+      'Well formed but cannot be saved (`unknown_sales_rep` when the chosen rep does not exist)',
     standardSchema: saveOrderRequestRejectedSchema,
   })
   async save(
@@ -82,10 +72,18 @@ export class OrderRequestsController {
     @Res({ passthrough: true }) res: Response,
     @CurrentUser() user: Me,
   ): Promise<SaveOrderRequestResponse> {
-    if (!user.salesRepId) {
-      throw new ForbiddenException("Admins can't save order requests yet");
+    // A rep always saves as themselves; an admin names the rep.
+    let salesRepId = user.salesRepId;
+    if (user.role === 'admin') {
+      salesRepId = body.salesRepId ?? null;
+      if (!salesRepId)
+        throw invalidRequest({ salesRepId: 'Choose a sales rep.' });
+    } else if (body.salesRepId) {
+      throw invalidRequest({
+        salesRepId: 'Only an admin can choose the sales rep.',
+      });
     }
-    const saved = await this.orderRequests.save(key, body, user.salesRepId);
+    const saved = await this.orderRequests.save(key, body, salesRepId!);
     if (saved.duplicate) res.status(200);
     return saved;
   }

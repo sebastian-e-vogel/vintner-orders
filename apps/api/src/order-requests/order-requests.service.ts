@@ -14,6 +14,7 @@ import { DataSource, In, Repository } from 'typeorm';
 import { OrderRequest, OrderRequestItem } from '../database/entities/index.js';
 import { InventoryPolicy } from '../database/entities/order-request.entity.js';
 import { invalidRequest } from '../common/invalid-request.js';
+import { SalesRepsService } from '../sales-reps/sales-reps.service.js';
 import { CustomersService } from '../customers/customers.service.js';
 import { WinesService } from '../wines/wines.service.js';
 import { InventoryPolicyService } from '../settings/inventory-policy.service.js';
@@ -22,7 +23,8 @@ const reject = (body: SaveOrderRequestRejected) =>
   new UnprocessableEntityException(body);
 
 // Hash of the validated body. Ids are lowercased and lines sorted, so only a
-// real change of content gives a different hash.
+// real change of content gives a different hash. `salesRepId` comes last and is
+// absent for a rep, so a rep's hashes stay as they were.
 const hashBody = (body: OrderRequestBody) =>
   createHash('sha256')
     .update(
@@ -34,6 +36,7 @@ const hashBody = (body: OrderRequestBody) =>
         lines: body.lines
           .map(({ wineId, quantity }) => ({ wineId, quantity }))
           .sort((a, b) => a.wineId.localeCompare(b.wineId)),
+        salesRepId: body.salesRepId?.toLowerCase(),
       }),
     )
     .digest('hex');
@@ -69,6 +72,7 @@ export class OrderRequestsService {
     private readonly orderRequestItems: Repository<OrderRequestItem>,
     private readonly inventoryPolicy: InventoryPolicyService,
     private readonly customers: CustomersService,
+    private readonly salesReps: SalesRepsService,
     private readonly wines: WinesService,
   ) {}
 
@@ -109,6 +113,13 @@ export class OrderRequestsService {
       const customerId = body.customerId.toLowerCase();
       if (!(await this.customers.exists(customerId, manager))) {
         throw reject({ reason: 'unknown_customer' });
+      }
+      // Only an admin sends it; a rep's own id is guaranteed by the foreign key.
+      if (
+        body.salesRepId &&
+        !(await this.salesReps.exists(salesRepId, manager))
+      ) {
+        throw reject({ reason: 'unknown_sales_rep' });
       }
 
       const wineIds = body.lines.map((line) => line.wineId);

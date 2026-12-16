@@ -173,18 +173,50 @@ describe('Last time and recent wines (e2e)', () => {
       expect(res.body).toEqual([]);
     });
 
-    it('returns an empty list for an admin', async () => {
-      await orderFor(
-        session.salesRep!.id,
-        '00000000-0000-4000-8000-000000000700',
-      );
-      const admin = await createUserWithSession(app, { role: 'admin' });
+    describe('as an admin', () => {
+      let admin: Awaited<ReturnType<typeof createUserWithSession>>;
+      beforeEach(async () => {
+        admin = await createUserWithSession(app, { role: 'admin' });
+        await orderFor(
+          session.salesRep!.id,
+          '00000000-0000-4000-8000-000000000700',
+        );
+      });
+      const get = (query = '') =>
+        request(app.getHttpServer())
+          .get(`/recent-wines${query}`)
+          .set('Cookie', admin.cookie);
 
-      await request(app.getHttpServer())
-        .get('/recent-wines')
-        .set('Cookie', admin.cookie)
-        .expect(200)
-        .expect([]);
+      it("returns the chosen rep's wines", async () => {
+        const res = await get(`?salesRepId=${session.salesRep!.id}`).expect(
+          200,
+        );
+        expect(res.body.map((wine: { id: string }) => wine.id)).toEqual([WINE]);
+        const other = await createUserWithSession(app);
+        await get(`?salesRepId=${other.salesRep!.id}`).expect(200).expect([]);
+      });
+
+      it('returns an empty list without salesRepId', async () => {
+        await get().expect(200).expect([]);
+      });
+
+      it('returns 404 for an unknown rep', async () => {
+        await get('?salesRepId=00000000-0000-4000-8000-000000000999').expect(
+          404,
+        );
+      });
+
+      it('returns 400 for a salesRepId that is not a UUID', async () => {
+        const res = await get('?salesRepId=nope').expect(400);
+        expect(res.body.fieldErrors).toHaveProperty('salesRepId');
+      });
+    });
+
+    it('returns 400 for a rep that sends salesRepId, even its own', async () => {
+      const res = await server()
+        .get(`/recent-wines?salesRepId=${session.salesRep!.id}`)
+        .expect(400);
+      expect(res.body.fieldErrors).toHaveProperty('salesRepId');
     });
   });
 });

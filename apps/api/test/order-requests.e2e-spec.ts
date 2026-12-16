@@ -190,20 +190,88 @@ describe('POST /order-requests (e2e)', () => {
     expect(stored.salesRepId).toBe(other.salesRep!.id);
   });
 
-  it('returns 403 for an admin and saves nothing', async () => {
-    const admin = await createUserWithSession(app, { role: 'admin' });
-    const res = await post(
-      body([{ wineId: data.plenty.id, quantity: 1 }]),
-      randomUUID(),
-      admin.cookie,
-    ).expect(403);
-    expect(res.body.message).toBe("Admins can't save order requests yet");
-    expect(await requestCount()).toBe(0);
+  describe('as an admin', () => {
+    let admin: Awaited<ReturnType<typeof createUserWithSession>>;
+    beforeEach(async () => {
+      admin = await createUserWithSession(app, { role: 'admin' });
+    });
+    const lines = () => [{ wineId: data.plenty.id, quantity: 1 }];
+    const asAdmin = (extra: object, key = randomUUID()) =>
+      post({ ...body(lines()), ...extra }, key, admin.cookie);
+
+    it('saves for the chosen rep and the list shows that rep', async () => {
+      const res = await asAdmin({ salesRepId: session.salesRep!.id }).expect(
+        201,
+      );
+      const stored = await dataSource
+        .getRepository(OrderRequest)
+        .findOneByOrFail({ id: res.body.id });
+      expect(stored.salesRepId).toBe(session.salesRep!.id);
+      const list = await request(app.getHttpServer())
+        .get('/order-requests')
+        .set('Cookie', admin.cookie)
+        .expect(200);
+      expect(list.body.items[0]).toMatchObject({
+        id: res.body.id,
+        salesRepName: 'Test Rep',
+      });
+    });
+
+    it('returns 400 without salesRepId and saves nothing', async () => {
+      const res = await asAdmin({}).expect(400);
+      expect(res.body).toEqual({
+        reason: 'invalid_request',
+        fieldErrors: { salesRepId: 'Choose a sales rep.' },
+      });
+      expect(await requestCount()).toBe(0);
+    });
+
+    it('returns 400 for a salesRepId that is not a UUID', async () => {
+      const res = await asAdmin({ salesRepId: 'nope' }).expect(400);
+      expect(res.body.fieldErrors).toHaveProperty('salesRepId');
+      expect(await requestCount()).toBe(0);
+    });
+
+    it('returns 422 unknown_sales_rep and saves nothing', async () => {
+      const res = await asAdmin({ salesRepId: randomUUID() }).expect(422);
+      expect(res.body).toEqual({ reason: 'unknown_sales_rep' });
+      expect(saveOrderRequestRejectedSchema.safeParse(res.body).success).toBe(
+        true,
+      );
+      expect(await requestCount()).toBe(0);
+    });
+
+    it('answers a repeat for the same rep as a duplicate, even in upper case', async () => {
+      const key = randomUUID();
+      const id = session.salesRep!.id;
+      await asAdmin({ salesRepId: id }, key).expect(201);
+      await asAdmin({ salesRepId: id.toUpperCase() }, key).expect(200);
+      expect(await requestCount()).toBe(1);
+    });
+
+    it('returns 422 idempotency_key_reused for the same key and another rep', async () => {
+      const other = await createUserWithSession(app);
+      const key = randomUUID();
+      await asAdmin({ salesRepId: session.salesRep!.id }, key).expect(201);
+      const res = await asAdmin({ salesRepId: other.salesRep!.id }, key).expect(
+        422,
+      );
+      expect(res.body).toEqual({ reason: 'idempotency_key_reused' });
+      expect(await requestCount()).toBe(1);
+    });
+
+    it('returns 400 before the rep rule for an invalid body', async () => {
+      await post({}, randomUUID(), admin.cookie).expect(400);
+    });
   });
 
-  it('returns 400 before 403 for an admin with an invalid body', async () => {
-    const admin = await createUserWithSession(app, { role: 'admin' });
-    await post({}, randomUUID(), admin.cookie).expect(400);
+  it('returns 400 for a rep that sends salesRepId, even its own, and saves nothing', async () => {
+    const res = await post({
+      ...body([{ wineId: data.plenty.id, quantity: 1 }]),
+      salesRepId: session.salesRep!.id,
+    }).expect(400);
+    expect(res.body.fieldErrors).toHaveProperty('salesRepId');
+    expect(await requestCount()).toBe(0);
   });
 
   it('returns 422 unknown_customer', async () => {

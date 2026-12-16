@@ -11,6 +11,13 @@ export const salesRep = {
   email: 'marta.lindqvist@vintner.example',
 };
 
+// A second rep with past orders and no sign-in user, so an admin has a rep to choose.
+export const otherSalesRep = {
+  id: 'a1000000-0000-4000-8000-000000000002',
+  name: 'Tomás Aguirre',
+  email: 'tomas.aguirre@vintner.example',
+};
+
 export const repUser = { id: id('c1', 1) };
 
 export const adminUser = {
@@ -94,8 +101,9 @@ export const wines = wineRows.map(
   }),
 );
 
-// [customer index, ordered at, [wine index, quantity][]]
-const orderRows: [number, string, [number, number][]][] = [
+// [customer index, ordered at, [wine index, quantity][], other rep?]; Marta's unless the last is true.
+// The other rep's orders are older than each customer's newest, so "last time" stays Marta's.
+const orderRows: [number, string, [number, number][], boolean?][] = [
   [
     0,
     '2026-01-12T10:15:00Z',
@@ -141,16 +149,37 @@ const orderRows: [number, string, [number, number][]][] = [
       [15, 12],
     ],
   ],
+  [
+    1,
+    '2026-02-18T09:30:00Z',
+    [
+      [1, 12],
+      [2, 6],
+    ],
+    true,
+  ],
+  [
+    2,
+    '2026-05-12T15:00:00Z',
+    [
+      [5, 6],
+      [10, 6],
+      [12, 12],
+    ],
+    true,
+  ],
 ];
 
-export const orders = orderRows.map(([customer, orderedAt, lines], i) => ({
-  id: id('d1', i + 1),
-  customerId: customers[customer].id,
-  salesRepId: salesRep.id,
-  orderedAt: new Date(orderedAt),
-  items: lines.map(([wine, quantity], j) => ({
-    id: id('e1', (i + 1) * 10 + j + 1),
-    wineId: wines[wine].id,
-    quantity,
-  })),
-}));
+export const orders = orderRows.map(
+  ([customer, orderedAt, lines, other], i) => ({
+    id: id('d1', i + 1),
+    customerId: customers[customer].id,
+    salesRepId: other ? otherSalesRep.id : salesRep.id,
+    orderedAt: new Date(orderedAt),
+    items: lines.map(([wine, quantity], j) => ({
+      id: id('e1', (i + 1) * 10 + j + 1),
+      wineId: wines[wine].id,
+      quantity,
+    })),
+  }),
+);

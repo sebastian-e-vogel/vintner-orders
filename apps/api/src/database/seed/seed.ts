@@ -15,6 +15,7 @@ import {
   repUser,
   customers,
   orders,
+  otherSalesRep,
   salesRep,
   wines,
 } from './seed-data.js';
@@ -53,7 +54,7 @@ export async function seedDatabase(dataSource: DataSource, password: string) {
     await manager.query(
       `TRUNCATE ${appTables.map((t) => `"${t}"`).join(', ')}`,
     );
-    await manager.insert(SalesRep, salesRep);
+    await manager.insert(SalesRep, [salesRep, otherSalesRep]);
     await manager.insert(AppUser, [
       {
         id: repUser.id,
@@ -81,7 +82,7 @@ export async function seedDatabase(dataSource: DataSource, password: string) {
   });
 
   return {
-    salesReps: 1,
+    salesReps: 2,
     users: 2,
     wines: wines.length,
     customers: customers.length,

@@ -322,6 +322,7 @@ describe('postOrderRequest', () => {
   it.each([
     { reason: 'idempotency_key_reused' },
     { reason: 'unknown_customer' },
+    { reason: 'unknown_sales_rep' },
     { reason: 'unknown_wines', wineIds: [wine.id] },
     { reason: 'over_stock', policy: 'strict', lines: [savedLine] },
   ])('422 $reason: rejected', async (rejection) => {

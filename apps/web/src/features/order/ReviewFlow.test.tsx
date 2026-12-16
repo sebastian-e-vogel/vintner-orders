@@ -375,6 +375,11 @@ describe('outcomes', () => {
       /customer no longer exists/,
     ],
     [
+      'unknown sales rep',
+      { status: 'rejected', rejection: { reason: 'unknown_sales_rep' } },
+      /sales rep no longer exists/,
+    ],
+    [
       'unknown wines',
       {
         status: 'rejected',

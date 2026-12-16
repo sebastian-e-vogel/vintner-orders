@@ -28,6 +28,9 @@ const orderLineSchema = z.object({
 
 export const orderRequestSchema = z.object({
   customerId: z.uuid('Choose a customer.'),
+  // Who it applies to depends on the role, so the server checks it: an admin
+  // must send it, a sales rep must not.
+  salesRepId: z.uuid('Choose a sales rep.').optional(),
   contactName: z
     .string()
     .trim()
